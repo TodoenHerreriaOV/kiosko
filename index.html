@@ -45,6 +45,8 @@ h1{font-size:24px;margin:2px 0 14px;text-align:center}
 .cam{position:relative;width:100%;aspect-ratio:3/4;max-height:56vh;background:#111;border-radius:18px;overflow:hidden;margin:6px auto 12px}
 .cam video,.cam img{width:100%;height:100%;object-fit:cover}
 .cam video{transform:scaleX(-1)}
+.cam video.trasera{transform:none}
+.camcambio{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.55);color:#fff;border-radius:999px;padding:10px 14px;font-size:16px;font-weight:700}
 .gesto{background:#fff7ec;border-radius:12px;padding:12px;font-size:19px;font-weight:600;margin-bottom:10px}
 .boton{background:#1f262e;color:#fff;font-size:21px;font-weight:700;padding:18px;border-radius:16px;width:100%}
 .boton.claro{background:#fff;color:#1d232b;border:1px solid #c9ced4}
@@ -668,7 +670,7 @@ function errorCamara(e) {
 /* Google pone el kiosko dentro de un marco que no deja usar la cámara en vivo (sale «sin permiso»):
    ahí se usa la cámara normal del aparato para tomarle foto al gafete, y el QR se lee de la foto. */
 function camaraEnVivo() { var enMarco = true; try { enMarco = window.top !== window.self; } catch (e) { enMarco = true; } return !enMarco && !window.__forzarFoto && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
-function fotoGafete() { S = { paso: 'qrfoto' }; var i = $('inQR'); i.value = ''; i.click(); }
+function fotoGafete() { S = { paso: 'qrfoto' }; var i = $('inQR'); i.setAttribute('capture', camaraQR()); i.value = ''; i.click(); }
 $('inQR').addEventListener('change', function () {
   var f = this.files && this.files[0]; if (!f) return;
   S = { paso: 'qrfoto' };
@@ -693,13 +695,23 @@ $('inQR').addEventListener('change', function () {
   im.onerror = function () { URL.revokeObjectURL(url); listo(null); };
   im.src = url;
 });
+/* Cámara para el gafete: de enfrente (kiosko fijo) o de atrás (un encargado con el celular). Se recuerda en este aparato. */
+function camaraQR() { try { return localStorage.getItem('thov_cam_qr') === 'environment' ? 'environment' : 'user'; } catch (e) { return 'user'; } }
+function cambiarCamaraQR() {
+  try { localStorage.setItem('thov_cam_qr', camaraQR() === 'user' ? 'environment' : 'user'); } catch (e) { /* nada */ }
+  $('inQR').setAttribute('capture', camaraQR());
+  pararCamara(); escanear();
+}
 function escanear() {
   if (!camaraEnVivo()) return fotoGafete();
   S = { paso: 'qr' };
-  pintar('<div class="centro"><h1>Enseña tu gafete a la cámara</h1><div class="cam"><video id="vid" autoplay playsinline muted></video></div><div class="msg" id="qrMsg">Ponlo derecho, cerca y que se vea todo el cuadro.</div><button type="button" class="otra" data-a="inicio">Cancelar (usar PIN)</button></div>');
+  var cam = camaraQR();
+  pintar('<div class="centro"><h1>' + (cam === 'user' ? 'Enseña tu gafete a la cámara' : 'Apunta la cámara al gafete') + '</h1><div class="cam"><video id="vid" autoplay playsinline muted' + (cam === 'environment' ? ' class="trasera"' : '') + '></video>' +
+    '<button type="button" class="camcambio" data-a="camqr" aria-label="Cambiar de cámara">🔄 ' + (cam === 'user' ? 'Cámara de atrás' : 'Cámara de enfrente') + '</button></div>' +
+    '<div class="msg" id="qrMsg">Ponlo derecho, cerca y que se vea todo el cuadro.</div><button type="button" class="otra" data-a="inicio">Cancelar (usar PIN)</button></div>');
   var md = navigator.mediaDevices;
   if (!md || !md.getUserMedia) return errorCamara({ name: 'NotFoundError' });
-  md.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
+  md.getUserMedia({ video: { facingMode: { ideal: cam }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
     .catch(function (e) { if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) throw e; return md.getUserMedia({ video: true, audio: false }); })
     .then(function (s) {
       stream = s; var v = $('vid'); if (!v || S.paso !== 'qr') return pararCamara(); v.srcObject = s;
@@ -802,12 +814,14 @@ document.addEventListener('click', function (ev) {
   if (acc === 'gps') { pedirUbicacion(); return gpsTexto(); }
   if (acc === 'qr') return escanear();
   if (acc === 'qrfoto') return fotoGafete();
+  if (acc === 'camqr') return cambiarCamaraQR();
   if (acc === 'mandar') {
     if (!S.ubic) { pintar('<div class="centro"><div class="listo">📍</div><h1>No se pudo saber dónde estás</h1><p class="msg">Sin ubicación no se puede checar aquí. Pide a tu encargado que te registre desde el panel.</p><button type="button" class="boton" data-a="inicio">Volver</button></div>'); return; }
     return mandar();
   }
 });
-cargarDatos(); pintarCola();
+if (FUERA && (!API || !KT)) pintar('<div class="centro"><h1>Falta el enlace del kiosko</h1><p class="msg">Esta página se abre con el enlace de cada kiosko: en el panel, Ajustes → Kioscos → «Copiar enlace», y ábrelo en este aparato.</p></div>');
+else { cargarDatos(); pintarCola(); }
 setInterval(function () { if (!S.paso || S.paso === 'inicio' || S.paso === 'apagado') cargarDatos(); }, 10 * 60000);
 </script>
 </body>
