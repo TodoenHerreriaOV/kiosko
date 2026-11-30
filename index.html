@@ -61,6 +61,7 @@ h1{font-size:24px;margin:2px 0 14px;text-align:center}
 .pie{text-align:center;font-size:12.5px;color:#5a6470;margin-top:auto;padding-top:16px}
 .cargando{text-align:center;color:#5a6470;font-size:17px;padding:40px 0}
 .oculto{display:none}
+.fsem{border-collapse:collapse;width:100%;font-size:13px}.fsem th,.fsem td{border:1px solid #d0d5dd;padding:5px 6px;text-align:center;white-space:nowrap}.fsem th{background:#f2f4f7}
 :root{--kc:#e8741e}
 .tipos button.s,.boton.s{background:var(--kc)}
 body.tema .panel{background-size:cover;background-position:center}
@@ -83,6 +84,7 @@ body.tema.fondo .otra{color:#fff}
 <input type="file" id="inQR" accept="image/*" capture="user" class="oculto" aria-label="Foto del gafete">
 <script>
 var KT = "";
+var PT = "";   // checador personal (un enlace por trabajador)
 var LOGO = "";
 var D = null, S = {}, inactivo = null, stream = null, fotos = {};
 function $(id) { return document.getElementById(id); }
@@ -93,8 +95,9 @@ var FUERA = typeof google === 'undefined' || !google.script || !google.script.ru
 var API = '';
 if (FUERA) {
   var hp = {}; String(location.hash || '').replace(/^#/, '').split('&').forEach(function (x) { var i = x.indexOf('='); if (i > 0) hp[x.slice(0, i)] = decodeURIComponent(x.slice(i + 1)); });
+  if (hp.w) { PT = hp.w; try { localStorage.setItem('thov_kiosko_enlace', location.hash); } catch (e) { /* nada */ } }
   if (hp.k) { KT = hp.k; try { localStorage.setItem('thov_kiosko_enlace', location.hash); } catch (e) { /* nada */ } }
-  else { try { var h0 = localStorage.getItem('thov_kiosko_enlace'); if (h0) { location.hash = h0; location.reload(); } } catch (e) { /* nada */ } }
+  else if (!hp.w) { try { var h0 = localStorage.getItem('thov_kiosko_enlace'); if (h0 && h0 !== location.hash) { location.hash = h0; location.reload(); } } catch (e) { /* nada */ } }
   if (hp.s) API = /^(https:|http:\/\/localhost)/.test(hp.s) ? hp.s : 'https://script.google.com/macros/s/' + hp.s + '/exec';
 }
 function api(fn, args) {
@@ -102,7 +105,7 @@ function api(fn, args) {
     var r = google.script.run.withSuccessHandler(ok).withFailureHandler(mal);
     r[fn].apply(r, args);
   });
-  if (!API || !KT) return Promise.reject(new Error('Falta el enlace del kiosko. Ábrelo con el enlace del panel (Ajustes → Kioscos).'));
+  if (!API || (!KT && !PT)) return Promise.reject(new Error('Falta el enlace del kiosko. Ábrelo con el enlace del panel (Ajustes → Kioscos).'));
   return fetch(API, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ kapi: fn, args: args }) })
     .then(function (r) { return r.json(); })
     .then(function (x) { if (!x || x.e) throw new Error((x && x.e) || 'Sin respuesta'); return x.r; });
@@ -130,14 +133,16 @@ function avatar(t, grande) {
   return '<div class="av' + (grande ? ' g' : '') + '" data-fp="' + esc(t.id) + '">' + (f ? '<img alt="" src="' + f + '">' : esc(t.ini)) + '</div>';
 }
 function cargarDatos() {
-  return api('kioskoDatos', [KT, FUERA && !LOGO ? { logo: true } : null]).then(function (r) {
+  return api(PT ? 'personalDatos' : 'kioskoDatos', [PT || KT, FUERA && !LOGO ? { logo: true } : null]).then(function (r) {
     if (!r || r.apagado) { apagado(); return; }
     D = r; $('knombre').textContent = r.nombre;
     if (FUERA) { if (r.empresa) { document.querySelector('.emp b').textContent = r.empresa; document.title = 'Checador · ' + r.empresa; } if (r.logo && !LOGO) { LOGO = r.logo; $('logo').innerHTML = '<img alt="Logo" src="' + LOGO + '">'; } }
-    try { localStorage.setItem('thov_k_' + KT.slice(0, 12), JSON.stringify(r)); } catch (e) { /* sin espacio */ }
+    try { localStorage.setItem('thov_k_' + (PT || KT).slice(0, 12), JSON.stringify(r)); } catch (e) { /* sin espacio */ }
     aplicarTema(r.tema);
-    sincronizar();
+    if (!PT) sincronizar();
     if (!S.paso || S.paso === 'inicio') inicio();
+    if (FUERA && r.offline !== false && 'serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) { /* sin sw.js */ } }
+    if (PT) return;
     r.trabajadores.forEach(function (t) {
       if (!t.conFoto || fotos[t.id] !== undefined) return;
       fotos[t.id] = '';
@@ -147,17 +152,54 @@ function cargarDatos() {
       });
     });
   }).catch(function () {
-    if (!D) { try { D = JSON.parse(localStorage.getItem('thov_k_' + KT.slice(0, 12)) || 'null'); } catch (e) { D = null; } if (D) { aplicarTema(D.tema); inicio(); return; } }
+    if (!D) { try { D = JSON.parse(localStorage.getItem('thov_k_' + (PT || KT).slice(0, 12)) || 'null'); } catch (e) { D = null; } if (D) { aplicarTema(D.tema); inicio(); return; } }
     if (!D) pintar('<div class="centro"><h1>No se pudo conectar</h1><p class="msg">Revisa el internet.</p><button class="boton" onclick="location.reload()">Reintentar</button></div>'); });
 }
-function inicio() {
+function inicio(verTodos) {
   pararCamara(); clearTimeout(inactivo);
   S = { paso: 'inicio', filtro: S.filtro && S.paso === 'inicio' ? S.filtro : '' };
   if (!D) return;
+  if (PT) return inicioPersonal();
+  if (D.inicio === 'pin' && verTodos !== true) return inicioPin();
   var bien = D.tema && D.tema.bienvenida ? '<div class="bienv">' + esc(D.tema.bienvenida) + '</div>' : '';
   pintar('<h1>Toca tu nombre para checar</h1>' + bien + ((navigator.mediaDevices && navigator.mediaDevices.getUserMedia && D.qr !== false) ? '<button type="button" class="qr" data-a="qr">📷 Escanear gafete</button>' : '') + (D.trabajadores.length > 8 ? '<input class="buscar" id="buscar" placeholder="🔎 Buscar mi nombre" autocomplete="off">' : '') +
-    '<div class="grid" id="grid"></div><div class="pie">Si no puedes checar aquí, pide a tu encargado que te registre.</div>');
+    '<div class="grid" id="grid"></div>' + (D.inicio === 'pin' ? '<button type="button" class="otra" data-a="inicio">🔢 Volver a teclear mi PIN</button>' : '') + '<div class="pie">Si no puedes checar aquí, pide a tu encargado que te registre.</div>');
   pintarGrid();
+  if (D.inicio === 'pin') tocar();   // la lista de todos regresa sola al PIN
+}
+/* Checador personal: ya sabe quién es; muestra sus avisos y qué registrar. */
+function inicioPersonal() {
+  var y = D.yo;
+  S = { paso: 'tipo', id: y.id, cred: 'personal', nombre: String(y.nombre).split(' ')[0], opciones: D.opciones, gesto: D.gesto, personal: true };
+  pedirUbicacion(); pantallaTipo();
+  var av = (D.avisos || []).map(function (a) {
+    return '<div style="background:#fff8e1;border:1px solid #f2b705;border-radius:12px;padding:10px 12px;margin:0 0 10px;text-align:left"><div style="font-size:12px;color:#7a5200">📢 ' + esc(a.fecha) + '</div><div style="white-space:pre-wrap">' + esc(a.texto) + '</div>' +
+      (a.pideEnterado ? (a.confirmado ? '<div class="msg" style="margin:6px 0 0">✅ Enterado</div>' : '<button type="button" class="boton claro" data-a="enterado" data-id="' + esc(a.id) + '" style="margin-top:8px;padding:10px">✅ Enterado</button>') : '') + '</div>';
+  }).join('');
+  if (av) { var c = document.querySelector('.centro'); if (c) c.insertAdjacentHTML('afterbegin', '<div style="width:100%;max-width:560px">' + av + '</div>'); }
+}
+/* Inicio con PIN: no se muestran los nombres; el PIN dice quién es. */
+function inicioPin(err) {
+  if (S.paso !== 'pinsolo') S = { paso: 'pinsolo', pin: '' };
+  var bien = D.tema && D.tema.bienvenida ? '<div class="bienv">' + esc(D.tema.bienvenida) + '</div>' : '';
+  pintar('<div class="centro"><h1 style="margin-bottom:2px">Escribe tu PIN para checar</h1>' + bien +
+    '<div class="puntos">' + [0, 1, 2, 3].map(function (i) { return '<i class="' + (i < S.pin.length ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+    (err ? '<div class="err" role="alert">' + esc(err) + '</div>' : '') +
+    '<div class="pad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button type="button" data-n="' + n + '">' + n + '</button>'; }).join('') +
+    '<button type="button" class="sec" data-a="borrarTodo" aria-label="Borrar todo">C</button><button type="button" data-n="0">0</button><button type="button" class="sec" data-a="borrar" aria-label="Borrar">⌫</button></div>' +
+    ((navigator.mediaDevices && navigator.mediaDevices.getUserMedia && D.qr !== false) ? '<button type="button" class="qr" data-a="qr" style="margin-top:14px">📷 Escanear gafete</button>' : '') +
+    '<button type="button" class="otra" data-a="todos">👥 Ver todos los nombres</button><div class="pie">¿No sabes tu PIN? Pregúntale a tu encargado.</div></div>');
+}
+function revisarPinSolo() {
+  var pin = S.pin;
+  if (navigator.onLine === false) { S.pin = ''; return inicioPin('Sin internet no te puedo reconocer solo con el PIN. Toca «Ver todos los nombres» y busca el tuyo.'); }
+  pintar('<div class="cargando">Revisando…</div>');
+  api('kioskoPinSolo', [KT, pin]).then(function (r) {
+    if (r.apagado) return apagado();
+    if (r.error) { S = { paso: 'pinsolo', pin: '' }; return inicioPin(r.error); }
+    S = { paso: 'tipo', id: r.id, pin: pin, cred: pin, nombre: r.nombre, opciones: r.opciones, gesto: r.gesto };
+    pedirUbicacion(); pantallaTipo();
+  }).catch(function () { S = { paso: 'pinsolo', pin: '' }; inicioPin('No se pudo conectar. Toca «Ver todos los nombres» y busca el tuyo.'); });
 }
 function normal(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
 function pintarGrid() {
@@ -199,7 +241,7 @@ function sinSenal() {
 function pantallaTipo() {
   pintar('<div class="centro"><h1>Hola, ' + esc(S.nombre) + '</h1><div class="msg">' + (S.offline ? '📵 Sin internet: se guarda aquí y se manda solo al volver la señal. Tu encargado la revisa.' : '¿Qué vas a registrar?') + '</div><div class="tipos">' +
     S.opciones.map(function (o, i) { return '<button type="button" class="' + (i ? '' : 's') + '" data-tipo="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') +
-    '</div><button type="button" class="otra" data-a="inicio">No soy ' + esc(S.nombre) + '</button></div>');
+    '</div>' + (S.personal ? '' : '<button type="button" class="otra" data-a="inicio">No soy ' + esc(S.nombre) + '</button>') + '</div>');
 }
 function pedirUbicacion() {
   S.ubic = null; S.gpsError = '';
@@ -257,8 +299,30 @@ $('inCam').addEventListener('change', function () {
   r.onload = function () { var im = new Image(); im.onload = function () { achicar(im, fotoLista); }; im.src = r.result; };
   r.readAsDataURL(f);
 });
+/* ¿La foto salió negra, tapada o de pared lisa? (brillo y contraste) */
+function revisarFoto(uri, listo) {
+  if (!D || D.revisarSelfie === false) return listo(false);
+  var im = new Image();
+  im.onload = function () {
+    try {
+      var c = document.createElement('canvas'); c.width = 64; c.height = 64; var x = c.getContext('2d'); x.drawImage(im, 0, 0, 64, 64);
+      var p = x.getImageData(0, 0, 64, 64).data, n = 0, s = 0, s2 = 0, bordes = 0, prev = -1;
+      for (var i = 0; i < p.length; i += 4) { var v = (p[i] * 77 + p[i + 1] * 150 + p[i + 2] * 29) >> 8; s += v; s2 += v * v; n++; if (prev >= 0 && Math.abs(v - prev) > 18) bordes++; prev = v; }
+      var m = s / n, sd = Math.sqrt(Math.max(0, s2 / n - m * m));
+      listo(m < 38 || sd < 14 || bordes < 40);
+    } catch (e) { listo(false); }
+  };
+  im.onerror = function () { listo(false); };
+  im.src = uri;
+}
 function fotoLista(uri) {
-  S.foto = uri;
+  S.foto = uri; S.dudosa = false;
+  var yo = S;
+  revisarFoto(uri, function (mala) {
+    if (S !== yo || !mala) return;
+    S.dudosa = true; S.auto = false;
+    var g = $('camBotones'); if (g) g.insertAdjacentHTML('afterbegin', '<div class="err" role="alert" style="margin-bottom:8px">📸 La foto salió oscura o tapada. Repítela viendo a la cámara; si la mandas así, la revisará tu encargado.</div>');
+  });
   $('cam').innerHTML = '<img alt="Tu selfie" src="' + uri + '">';
   $('camBotones').innerHTML = '<div class="dos"><button type="button" class="boton claro" data-a="repetir">Repetir</button><button type="button" class="boton" id="mandar" data-a="mandar">Registrar ' + esc(S.tipo.toLowerCase()) + '</button></div>';
   gpsTexto();
@@ -267,14 +331,51 @@ function fotoLista(uri) {
 function mandar() {
   if (!S.ubic) { gpsTexto(); return; }
   var b = $('mandar'); if (b) { b.disabled = true; b.textContent = 'Guardando…'; }
+  if (PT && navigator.onLine === false) return errorFinal('Sin internet. Checa cuando tengas señal o usa el kiosko de la obra.');
   if (S.offline || navigator.onLine === false) return guardarSinSenal();
-  api('kioskoChecar', [KT, S.id, S.cred, S.tipo, S.ubic, { b64: S.foto }]).then(function (r) {
+  var fo = { b64: S.foto, dudosa: !!S.dudosa };
+  api(PT ? 'personalChecar' : 'kioskoChecar', PT ? [PT, S.tipo, S.ubic, fo] : [KT, S.id, S.cred, S.tipo, S.ubic, fo]).then(function (r) {
     if (r.apagado) return apagado();
     if (r.error) { pintar('<div class="centro"><div class="listo">⚠️</div><div class="err" role="alert">' + esc(r.error) + '</div><button type="button" class="boton" data-a="inicio">Volver</button></div>'); return; }
     S.paso = 'listo';
     pintar('<div class="centro"><div class="listo">✅</div><div class="grande">' + esc(r.texto) + '</div>' + (r.lugar ? '<div class="msg">📍 ' + esc(r.lugar) + '</div>' : '') +
-      (r.mensaje ? '<div class="msg" style="font-size:19px">' + r.mensaje + '</div>' : '') + '<button type="button" class="boton" data-a="inicio" style="margin-top:14px">Listo</button></div>');
-  }).catch(function () { guardarSinSenal(); });
+      (r.mensaje ? '<div class="msg" style="font-size:19px">' + r.mensaje + '</div>' : '') + '<div id="firmaAviso"></div><button type="button" class="boton" data-a="inicio" style="margin-top:14px">Listo</button></div>');
+    if (D && D.firma) { var yo = S; api('kioskoSemanaFirma', [KT, S.id, S.cred]).then(function (f) {
+      if (S !== yo || !f || !f.pendiente) return;
+      S.firmaDatos = f; S.paso = 'listoF'; tocar();
+      var e = $('firmaAviso'); if (e) e.innerHTML = '<button type="button" class="boton claro" data-a="firmar" style="margin-top:14px">✍️ Revisar y firmar mi semana</button>';
+    }).catch(function () {}); }
+  }).catch(function () { if (PT) return errorFinal('No se pudo conectar. Intenta otra vez.'); guardarSinSenal(); });
+}
+/* ---- Firma de la lista en el kiosko ---- */
+function pantallaFirma() {
+  var f = S.firmaDatos; if (!f) return inicio();
+  S.paso = 'firma';
+  var fila = function (et, k) { return '<tr><th>' + et + '</th>' + f.filas.map(function (d) { return '<td>' + esc(d[k] || '') + '</td>'; }).join('') + '</tr>'; };
+  pintar('<div class="centro" style="max-width:820px"><h1>Tu semana, ' + esc(String(f.nombre).split(' ')[0]) + '</h1><div class="msg">' + esc(f.semana) + '</div>' +
+    '<div style="overflow-x:auto;background:#fff;border-radius:12px;padding:6px"><table class="fsem"><tr><th></th>' + f.dias.map(function (d) { return '<th>' + esc(d) + '</th>'; }).join('') + '</tr>' +
+    fila('Día', 'estado') + fila('Llegó', 'llego') + fila('Se fue', 'sefue') + fila('Horas', 'horas') + fila('Tarde / extra', 'te') + '</table></div>' +
+    '<div class="msg" style="font-size:14px">' + f.res.map(function (r) { return '<b>' + esc(r[0]) + ':</b> ' + esc(r[1]); }).join(' · ') + '</div>' +
+    '<div class="msg">Si está bien, firma con el dedo aquí abajo. Si algo está mal, no firmes y avísale a tu encargado.</div>' +
+    '<canvas id="lienzoFirma" width="700" height="220" style="width:100%;max-width:700px;height:200px;background:#fff;border:2px dashed #9aa3ad;border-radius:12px;touch-action:none"></canvas>' +
+    '<div class="dos"><button type="button" class="boton claro" data-a="firmaBorrar">Borrar</button><button type="button" class="boton" id="btnFirmar" data-a="firmaOk" disabled>Firmar</button></div>' +
+    '<button type="button" class="otra" data-a="inicio">Ahora no</button></div>');
+  var c = $('lienzoFirma'), x = c.getContext('2d'), dib = false, trazos = 0;
+  x.lineWidth = 3.2; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#111';
+  function pos(e) { var r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; }
+  c.addEventListener('pointerdown', function (e) { dib = true; var p = pos(e); x.beginPath(); x.moveTo(p[0], p[1]); c.setPointerCapture(e.pointerId); tocar(); });
+  c.addEventListener('pointermove', function (e) { if (!dib) return; var p = pos(e); x.lineTo(p[0], p[1]); x.stroke(); trazos++; if (trazos > 25) $('btnFirmar').disabled = false; });
+  c.addEventListener('pointerup', function () { dib = false; });
+  S.firmaBorrar = function () { x.clearRect(0, 0, c.width, c.height); trazos = 0; $('btnFirmar').disabled = true; };
+}
+function mandarFirma() {
+  var b = $('btnFirmar'); b.disabled = true; b.textContent = 'Guardando…';
+  api('kioskoFirmar', [KT, S.id, S.cred, S.firmaDatos.lunes, $('lienzoFirma').toDataURL('image/png')]).then(function (r) {
+    if (r.apagado) return apagado();
+    if (r.error) { b.disabled = false; b.textContent = 'Firmar'; return errorFinal(r.error); }
+    S.paso = 'listo';
+    pintar('<div class="centro"><div class="listo">✍️</div><div class="grande">' + esc(r.texto) + '</div><button type="button" class="boton" data-a="inicio" style="margin-top:14px">Listo</button></div>');
+  }).catch(function () { b.disabled = false; b.textContent = 'Firmar'; errorFinal('No se pudo conectar. Firma después, cuando haya internet.'); });
 }
 /* ---- Cola sin señal ---- */
 function claveCola() { return 'thov_cola_' + KT.slice(0, 12); }
@@ -300,6 +401,7 @@ function guardarSinSenal() {
 function errorFinal(t) { pintar('<div class="centro"><div class="listo">⚠️</div><div class="err" role="alert">' + esc(t) + '</div><button type="button" class="boton" data-a="inicio">Volver</button></div>'); }
 var mandando = false;
 function sincronizar() {
+  if (PT) return;
   var c = leerCola();
   pintarCola();
   if (!c.length || mandando || navigator.onLine === false) return;
@@ -331,6 +433,7 @@ function aplicarTema(t) {
 }
 /* ---- Latido (para que les avise si se desconecta o se queda sin batería) ---- */
 function latido() {
+  if (PT) return;
   var info = { cola: leerCola().length, bateria: null, cargando: false };
   var mandar = function () { api('kioskoLatido', [KT, info]).then(function (r) { if (r && r.apagado) apagado(); }).catch(function () {}); };
   if (navigator.getBattery) navigator.getBattery().then(function (b) { info.bateria = Math.round(b.level * 100); info.cargando = b.charging; mandar(); }).catch(mandar); else mandar();
@@ -784,6 +887,7 @@ function autoMandar(yo) {
     if (S !== yo || !S.foto || !$('mandar')) return;
     if (!S.ubic) { if (espera++ < 50) setTimeout(paso, 500); return; }
     if ($('mandar').disabled) return;
+    if (S.dudosa) { $('mandar').textContent = 'Registrar ' + S.tipo.toLowerCase(); return; }
     var b = $('mandar'); b.textContent = 'Registrando en ' + n + '…';
     if (n-- <= 0) return mandar();
     setTimeout(paso, 1000);
@@ -818,12 +922,17 @@ document.addEventListener('click', function (ev) {
   var t = ev.target.closest('[data-t]');
   if (t) { S = { paso: 'pin', id: t.getAttribute('data-t'), pin: '', cred: '' }; return pantallaPin(); }
   var n = ev.target.closest('[data-n]');
+  if (n && S.paso === 'pinsolo') { tocar(); if (S.pin.length < 4) S.pin += n.getAttribute('data-n'); if (S.pin.length === 4) revisarPinSolo(); else inicioPin(); return; }
   if (n && S.paso === 'pin') { if (S.pin.length < 4) S.pin += n.getAttribute('data-n'); if (S.pin.length === 4) revisarPin(); else pantallaPin(); return; }
   var ti = ev.target.closest('[data-tipo]');
   if (ti) { S.tipo = ti.getAttribute('data-tipo'); return pantallaSelfie(); }
   var a = ev.target.closest('[data-a]'); if (!a) return;
   var acc = a.getAttribute('data-a');
   if (acc === 'inicio') return inicio();
+  if (acc === 'borrar' && S.paso === 'pinsolo') { S.pin = S.pin.slice(0, -1); return inicioPin(); }
+  if (acc === 'borrarTodo') { S.pin = ''; return inicioPin(); }
+  if (acc === 'todos') return inicio(true);
+  if (acc === 'enterado') { a.disabled = true; return api('personalEnterado', [PT, a.getAttribute('data-id')]).then(function (r) { if (r && r.ok) { (D.avisos || []).forEach(function (x) { if (x.id === a.getAttribute('data-id')) x.confirmado = true; }); a.outerHTML = '<div class="msg" style="margin:6px 0 0">✅ Enterado</div>'; } else a.disabled = false; }).catch(function () { a.disabled = false; }); }
   if (acc === 'borrar') { S.pin = S.pin.slice(0, -1); return pantallaPin(); }
   if (acc === 'foto') return tomarFoto();
   if (acc === 'repetir') { S.foto = null; S.repetida = true; S.auto = false; return pantallaSelfie(); }
@@ -831,12 +940,15 @@ document.addEventListener('click', function (ev) {
   if (acc === 'qr') return escanear();
   if (acc === 'qrfoto') return fotoGafete();
   if (acc === 'camqr') return cambiarCamaraQR();
+  if (acc === 'firmar') return pantallaFirma();
+  if (acc === 'firmaBorrar') return S.firmaBorrar && S.firmaBorrar();
+  if (acc === 'firmaOk') return mandarFirma();
   if (acc === 'mandar') {
     if (!S.ubic) { pintar('<div class="centro"><div class="listo">📍</div><h1>No se pudo saber dónde estás</h1><p class="msg">Sin ubicación no se puede checar aquí. Pide a tu encargado que te registre desde el panel.</p><button type="button" class="boton" data-a="inicio">Volver</button></div>'); return; }
     return mandar();
   }
 });
-if (FUERA && (!API || !KT)) pintar('<div class="centro"><h1>Falta el enlace del kiosko</h1><p class="msg">Esta página se abre con el enlace de cada kiosko: en el panel, Ajustes → Kioscos → «Copiar enlace», y ábrelo en este aparato.</p></div>');
+if (FUERA && (!API || (!KT && !PT))) pintar('<div class="centro"><h1>Falta el enlace del kiosko</h1><p class="msg">Esta página se abre con el enlace de cada kiosko: en el panel, Ajustes → Kioscos → «Copiar enlace», y ábrelo en este aparato.</p></div>');
 else { cargarDatos(); pintarCola(); }
 setInterval(function () { if (!S.paso || S.paso === 'inicio' || S.paso === 'apagado') cargarDatos(); }, 10 * 60000);
 </script>
