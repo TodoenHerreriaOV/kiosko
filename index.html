@@ -73,7 +73,7 @@ body.tema.fondo .otra{color:#fff}
 </style>
 </head>
 <body>
-<div class="banner" id="sinRed">📵 Sin internet: puedes checar con tu PIN y se manda solo cuando vuelva la señal.</div>
+<div class="banner" id="sinRed">📵 Sin internet: puedes checar con tu PIN o gafete y se manda solo cuando vuelva la señal.</div>
 <div class="cola" id="cola"></div>
 <div class="app">
   <div class="top"><span id="logo"></span><div class="emp"><b>Checador</b><span id="knombre">Checador</span></div><div class="reloj"><b id="hora">--:--</b><span id="fecha"></span></div><button type="button" class="btop" id="pc" aria-label="Pantalla completa">⛶</button></div>
@@ -117,6 +117,9 @@ function reloj() {
 reloj(); setInterval(reloj, 10000);
 function red() { $('sinRed').classList.toggle('on', navigator.onLine === false); }
 window.addEventListener('online', red); window.addEventListener('offline', red); red();
+// al volver la señal se mandan solas las checadas guardadas
+window.addEventListener('online', function () { setTimeout(function () { if (typeof sincronizar === 'function') sincronizar(); }, 2500); });
+setInterval(function () { if (typeof sincronizar === 'function' && navigator.onLine !== false) sincronizar(); }, 3 * 60000);
 function tocar() { clearTimeout(inactivo); if (S.paso && S.paso !== 'inicio') inactivo = setTimeout(inicio, S.paso === 'listo' ? 7000 : 60000); }
 document.addEventListener('click', tocar, true);
 document.addEventListener('input', tocar, true);
@@ -730,7 +733,7 @@ function escanear() {
 }
 function encontrado(c) {
   pararCamara();
-  if (navigator.onLine === false) { pintar('<div class="centro"><div class="err">Sin internet el gafete no se puede revisar. Usa tu PIN.</div><button type="button" class="boton" data-a="inicio">Volver</button></div>'); return; }
+  if (navigator.onLine === false) return qrSinSenal(c);
   pintar('<div class="cargando">Revisando gafete…</div>');
   api('kioskoQR', [KT, c]).then(function (r) {
     if (r.apagado) return apagado();
@@ -739,7 +742,20 @@ function encontrado(c) {
     pedirUbicacion();
     if (S.opciones.length === 1) { S.tipo = S.opciones[0]; return pantallaSelfie(); }
     pantallaTipo(); autoTipo(S);
-  }).catch(function () { errorFinal('No se pudo conectar. Usa tu PIN.'); });
+  }).catch(function () { qrSinSenal(c); });
+}
+/* Sin internet también se puede con gafete: el kiosko trae una huella de cada gafete (no el código) y reconoce al trabajador.
+   La checada se guarda en el aparato y el servidor revisa el gafete de verdad cuando llega. */
+function qrSinSenal(c) {
+  var code = String(c).slice(4);
+  if (!D || !window.crypto || !crypto.subtle || !window.TextEncoder) return errorFinal('Sin internet el gafete no se puede revisar aquí. Usa tu PIN.');
+  crypto.subtle.digest('SHA-256', new TextEncoder().encode(D.id + '|' + code)).then(function (buf) {
+    var hex = Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('').slice(0, 16);
+    var t = (D.trabajadores || []).filter(function (x) { return x.qh === hex; })[0];
+    if (!t) return errorFinal('Sin internet no reconocí ese gafete (puede ser nuevo). Usa tu PIN.');
+    S = { id: t.id, cred: 'QR:' + code };
+    sinSenal();
+  }).catch(function () { errorFinal('Sin internet el gafete no se puede revisar aquí. Usa tu PIN.'); });
 }
 /* Con gafete casi no se toca la pantalla: se elige solo lo que le toca, cuenta 3-2-1 para la selfie y se registra solo. */
 function autoTipo(yo) {
