@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="es">
+<head>
+<title>Checador</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#1f262e;color:#1d232b;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-text-size-adjust:100%;user-select:none;-webkit-user-select:none}
+button{font-family:inherit;cursor:pointer;border:0}
+.app{min-height:100%;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:12px;padding:14px 18px;color:#fff}
+.top img{max-height:40px;max-width:120px;border-radius:6px;background:#fff}
+.top .emp b{display:block;font-size:17px}
+.top .emp span{font-size:13px;color:#9aa5b1}
+.reloj{margin-left:auto;text-align:right}
+.reloj b{display:block;font-size:30px;font-variant-numeric:tabular-nums;line-height:1}
+.reloj span{font-size:13px;color:#9aa5b1}
+.panel{flex:1;background:#eef0f2;border-radius:22px 22px 0 0;padding:18px;display:flex;flex-direction:column}
+h1{font-size:24px;margin:2px 0 14px;text-align:center}
+.buscar{width:100%;font:inherit;font-size:18px;padding:14px 16px;border-radius:14px;border:1px solid #c9ced4;margin-bottom:14px;background:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px;align-content:start}
+.tra{background:#fff;border-radius:16px;padding:14px 8px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:15px;font-weight:600;color:#1d232b;min-height:150px;text-align:center;line-height:1.2}
+.tra:active{transform:scale(.97);background:#f6f7f8}
+.av{width:84px;height:84px;border-radius:50%;background:#d9e0e7;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:28px;color:#3d4652;overflow:hidden;flex:0 0 84px}
+.av img{width:100%;height:100%;object-fit:cover}
+.av.g{width:110px;height:110px;flex-basis:110px;font-size:36px;margin:0 auto 8px}
+.centro{max-width:460px;width:100%;margin:0 auto;text-align:center}
+.puntos{display:flex;justify-content:center;gap:16px;margin:14px 0 18px}
+.puntos i{width:20px;height:20px;border-radius:50%;border:2px solid #3d4652}
+.puntos i.on{background:#1f262e;border-color:#1f262e}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pad button{background:#fff;border-radius:16px;font-size:30px;font-weight:600;height:74px;color:#1d232b}
+.pad button:active{background:#dfe3e7}
+.pad .sec{font-size:17px;background:transparent;color:#3d4652}
+.err{background:#fde2e0;color:#8f1d14;border-radius:12px;padding:12px 14px;font-size:16px;margin:10px 0;font-weight:500}
+.msg{color:#5a6470;font-size:16px;margin:6px 0 12px}
+.tipos{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+.tipos button{background:#1f262e;color:#fff;font-size:22px;font-weight:700;padding:22px;border-radius:16px}
+.tipos button.s{background:#e8741e}
+.otra{background:transparent;color:#3d4652;font-size:17px;padding:14px;margin-top:10px;text-decoration:underline}
+.cam{position:relative;width:100%;aspect-ratio:3/4;max-height:56vh;background:#111;border-radius:18px;overflow:hidden;margin:6px auto 12px}
+.cam video,.cam img{width:100%;height:100%;object-fit:cover}
+.cam video{transform:scaleX(-1)}
+.gesto{background:#fff7ec;border-radius:12px;padding:12px;font-size:19px;font-weight:600;margin-bottom:10px}
+.boton{background:#1f262e;color:#fff;font-size:21px;font-weight:700;padding:18px;border-radius:16px;width:100%}
+.boton.claro{background:#fff;color:#1d232b;border:1px solid #c9ced4}
+.boton:disabled{opacity:.5}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gps{font-size:15px;color:#3d4652;margin:8px 0}
+.gps.ok{color:#135c27}.gps.mal{color:#8f1d14}
+.listo{font-size:78px;line-height:1;margin:18px 0 6px}
+.grande{font-size:28px;font-weight:800;margin:6px 0}
+.banner{background:#8f1d14;color:#fff;text-align:center;padding:10px;font-size:16px;font-weight:600;display:none}
+.banner.on{display:block}
+.pie{text-align:center;font-size:12.5px;color:#5a6470;margin-top:auto;padding-top:16px}
+.cargando{text-align:center;color:#5a6470;font-size:17px;padding:40px 0}
+.oculto{display:none}
+:root{--kc:#e8741e}
+.tipos button.s,.boton.s{background:var(--kc)}
+body.tema .panel{background-size:cover;background-position:center}
+body.tema.fondo h1,body.tema.fondo .pie,body.tema.fondo .centro>.msg,body.tema.fondo .gps{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+body.tema.fondo .otra{color:#fff}
+.btop{background:rgba(255,255,255,.12);color:#fff;border-radius:10px;padding:8px 10px;font-size:18px;margin-left:8px}
+.qr{display:block;margin:0 auto 14px;background:var(--kc);color:#fff;font-size:20px;font-weight:700;padding:14px 22px;border-radius:14px}
+.cola{background:#7a5a00;color:#fff;text-align:center;padding:8px;font-size:15px;display:none}.cola.on{display:block}
+.bienv{text-align:center;font-size:17px;margin:-6px 0 12px;color:#3d4652}
+</style>
+</head>
+<body>
+<div class="banner" id="sinRed">📵 Sin internet: puedes checar con tu PIN y se manda solo cuando vuelva la señal.</div>
+<div class="cola" id="cola"></div>
+<div class="app">
+  <div class="top"><span id="logo"></span><div class="emp"><b>Checador</b><span id="knombre">Checador</span></div><div class="reloj"><b id="hora">--:--</b><span id="fecha"></span></div><button type="button" class="btop" id="pc" aria-label="Pantalla completa">⛶</button></div>
+  <div class="panel" id="pant"><div class="cargando">Cargando…</div></div>
+</div>
+<input type="file" id="inCam" accept="image/*" capture="user" class="oculto" aria-label="Tomar selfie">
+<input type="file" id="inQR" accept="image/*" capture="user" class="oculto" aria-label="Foto del gafete">
+<script>
+var KT = "";
+var LOGO = "";
+var D = null, S = {}, inactivo = null, stream = null, fotos = {};
+function $(id) { return document.getElementById(id); }
+function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+/* Dentro de Google se usa google.script.run. Fuera (GitHub, para la cámara en vivo) se habla directo con el script:
+   el enlace trae #k=LLAVE&s=IMPLEMENTACION y los datos van del aparato a Google sin pasar por nadie más. */
+var FUERA = typeof google === 'undefined' || !google.script || !google.script.run;
+var API = '';
+if (FUERA) {
+  var hp = {}; String(location.hash || '').replace(/^#/, '').split('&').forEach(function (x) { var i = x.indexOf('='); if (i > 0) hp[x.slice(0, i)] = decodeURIComponent(x.slice(i + 1)); });
+  if (hp.k) { KT = hp.k; try { localStorage.setItem('thov_kiosko_enlace', location.hash); } catch (e) { /* nada */ } }
+  else { try { var h0 = localStorage.getItem('thov_kiosko_enlace'); if (h0) { location.hash = h0; location.reload(); } } catch (e) { /* nada */ } }
+  if (hp.s) API = /^(https:|http:\/\/localhost)/.test(hp.s) ? hp.s : 'https://script.google.com/macros/s/' + hp.s + '/exec';
+}
+function api(fn, args) {
+  if (!FUERA) return new Promise(function (ok, mal) {
+    var r = google.script.run.withSuccessHandler(ok).withFailureHandler(mal);
+    r[fn].apply(r, args);
+  });
+  if (!API || !KT) return Promise.reject(new Error('Falta el enlace del kiosko. Ábrelo con el enlace del panel (Ajustes → Kioscos).'));
+  return fetch(API, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ kapi: fn, args: args }) })
+    .then(function (r) { return r.json(); })
+    .then(function (x) { if (!x || x.e) throw new Error((x && x.e) || 'Sin respuesta'); return x.r; });
+}
+if (LOGO) $('logo').innerHTML = '<img alt="Logo" src="' + LOGO + '">';
+var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+function reloj() {
+  var d = new Date(), h = d.getHours(), m = ('0' + d.getMinutes()).slice(-2);
+  $('hora').textContent = ((h % 12) || 12) + ':' + m + (h < 12 ? ' a. m.' : ' p. m.');
+  $('fecha').textContent = DIAS[d.getDay()] + ' ' + d.getDate() + ' ' + MESES[d.getMonth()];
+}
+reloj(); setInterval(reloj, 10000);
+function red() { $('sinRed').classList.toggle('on', navigator.onLine === false); }
+window.addEventListener('online', red); window.addEventListener('offline', red); red();
+function tocar() { clearTimeout(inactivo); if (S.paso && S.paso !== 'inicio') inactivo = setTimeout(inicio, S.paso === 'listo' ? 7000 : 60000); }
+document.addEventListener('click', tocar, true);
+document.addEventListener('input', tocar, true);
+function pintar(h) { $('pant').innerHTML = h; tocar(); }
+function apagado() { pararCamara(); S = { paso: 'apagado' }; pintar('<div class="centro"><h1>Este kiosko está apagado</h1><p class="msg">Pide a tu encargado que lo prenda en el panel (Ajustes → Kioscos).</p></div>'); }
+function avatar(t, grande) {
+  var f = fotos[t.id];
+  return '<div class="av' + (grande ? ' g' : '') + '" data-fp="' + esc(t.id) + '">' + (f ? '<img alt="" src="' + f + '">' : esc(t.ini)) + '</div>';
+}
+function cargarDatos() {
+  return api('kioskoDatos', [KT, FUERA && !LOGO ? { logo: true } : null]).then(function (r) {
+    if (!r || r.apagado) { apagado(); return; }
+    D = r; $('knombre').textContent = r.nombre;
+    if (FUERA) { if (r.empresa) { document.querySelector('.emp b').textContent = r.empresa; document.title = 'Checador · ' + r.empresa; } if (r.logo && !LOGO) { LOGO = r.logo; $('logo').innerHTML = '<img alt="Logo" src="' + LOGO + '">'; } }
+    try { localStorage.setItem('thov_k_' + KT.slice(0, 12), JSON.stringify(r)); } catch (e) { /* sin espacio */ }
+    aplicarTema(r.tema);
+    sincronizar();
+    if (!S.paso || S.paso === 'inicio') inicio();
+    r.trabajadores.forEach(function (t) {
+      if (!t.conFoto || fotos[t.id] !== undefined) return;
+      fotos[t.id] = '';
+      api('kioskoFoto', [KT, t.id]).then(function (uri) {
+        fotos[t.id] = uri || '';
+        if (uri) document.querySelectorAll('[data-fp="' + t.id + '"]').forEach(function (e) { e.innerHTML = '<img alt="" src="' + uri + '">'; });
+      });
+    });
+  }).catch(function () {
+    if (!D) { try { D = JSON.parse(localStorage.getItem('thov_k_' + KT.slice(0, 12)) || 'null'); } catch (e) { D = null; } if (D) { aplicarTema(D.tema); inicio(); return; } }
+    if (!D) pintar('<div class="centro"><h1>No se pudo conectar</h1><p class="msg">Revisa el internet.</p><button class="boton" onclick="location.reload()">Reintentar</button></div>'); });
+}
+function inicio() {
+  pararCamara(); clearTimeout(inactivo);
+  S = { paso: 'inicio', filtro: S.filtro && S.paso === 'inicio' ? S.filtro : '' };
+  if (!D) return;
+  var bien = D.tema && D.tema.bienvenida ? '<div class="bienv">' + esc(D.tema.bienvenida) + '</div>' : '';
+  pintar('<h1>Toca tu nombre para checar</h1>' + bien + ((navigator.mediaDevices && navigator.mediaDevices.getUserMedia && D.qr !== false) ? '<button type="button" class="qr" data-a="qr">📷 Escanear gafete</button>' : '') + (D.trabajadores.length > 8 ? '<input class="buscar" id="buscar" placeholder="🔎 Buscar mi nombre" autocomplete="off">' : '') +
+    '<div class="grid" id="grid"></div><div class="pie">Si no puedes checar aquí, pide a tu encargado que te registre.</div>');
+  pintarGrid();
+}
+function normal(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+function pintarGrid() {
+  var f = normal(S.filtro);
+  var lista = D.trabajadores.filter(function (t) { return !f || normal(t.nombre).indexOf(f) >= 0; });
+  $('grid').innerHTML = lista.length ? lista.map(function (t) { return '<button type="button" class="tra" data-t="' + esc(t.id) + '">' + avatar(t) + '<span>' + esc(t.nombre) + '</span></button>'; }).join('') :
+    '<div class="msg" style="grid-column:1/-1;text-align:center">No encontré ese nombre.</div>';
+}
+document.addEventListener('input', function (ev) { if (ev.target.id === 'buscar') { S.filtro = ev.target.value; pintarGrid(); } });
+function trabajador(id) { return D.trabajadores.filter(function (t) { return t.id === id; })[0]; }
+function pantallaPin(err) {
+  var t = trabajador(S.id);
+  pintar('<div class="centro">' + avatar(t, true) + '<h1 style="margin-bottom:2px">' + esc(t.nombre) + '</h1><div class="msg">Escribe tu PIN de 4 números</div>' +
+    '<div class="puntos">' + [0, 1, 2, 3].map(function (i) { return '<i class="' + (i < S.pin.length ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+    (err ? '<div class="err" role="alert">' + esc(err) + '</div>' : '') +
+    '<div class="pad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button type="button" data-n="' + n + '">' + n + '</button>'; }).join('') +
+    '<button type="button" class="sec" data-a="inicio">Cancelar</button><button type="button" data-n="0">0</button><button type="button" class="sec" data-a="borrar" aria-label="Borrar">⌫</button></div>' +
+    '<div class="pie">¿No sabes tu PIN? Pregúntale a tu encargado.</div></div>');
+}
+function revisarPin() {
+  pintar('<div class="cargando">Revisando…</div>');
+  S.cred = S.pin;
+  if (navigator.onLine === false) return sinSenal();
+  api('kioskoPin', [KT, S.id, S.pin]).then(function (r) {
+    if (r.apagado) return apagado();
+    if (r.error) { S.pin = ''; return pantallaPin(r.error); }
+    S.nombre = r.nombre; S.opciones = r.opciones; S.gesto = r.gesto; S.paso = 'tipo';
+    pedirUbicacion();
+    pantallaTipo();
+  }).catch(function () { sinSenal(); });
+}
+/** Sin internet: se deja checar con el PIN; el servidor lo revisa cuando llegue (por aprobar). */
+function sinSenal() {
+  var t = trabajador(S.id);
+  S.offline = true; S.nombre = String(t.nombre).split(' ')[0]; S.gesto = 'normal, mirando a la cámara'; S.paso = 'tipo';
+  S.opciones = ['Entrada', 'Salida'].concat(D.comida ? ['Salida a comer', 'Regreso de comer'] : []);
+  pedirUbicacion(); pantallaTipo();
+}
+function pantallaTipo() {
+  pintar('<div class="centro"><h1>Hola, ' + esc(S.nombre) + '</h1><div class="msg">' + (S.offline ? '📵 Sin internet: se guarda aquí y se manda solo al volver la señal. Tu encargado la revisa.' : '¿Qué vas a registrar?') + '</div><div class="tipos">' +
+    S.opciones.map(function (o, i) { return '<button type="button" class="' + (i ? '' : 's') + '" data-tipo="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') +
+    '</div><button type="button" class="otra" data-a="inicio">No soy ' + esc(S.nombre) + '</button></div>');
+}
+function pedirUbicacion() {
+  S.ubic = null; S.gpsError = '';
+  if (!navigator.geolocation) { S.gpsError = 'Este aparato no da la ubicación.'; return; }
+  navigator.geolocation.getCurrentPosition(function (p) {
+    S.ubic = { lat: p.coords.latitude, lng: p.coords.longitude, precision: Math.round(p.coords.accuracy || 0) };
+    gpsTexto();
+  }, function (e) {
+    S.gpsError = e && e.code === 1 ? 'Falta dar permiso de ubicación a esta página.' : 'No se pudo saber dónde estás.';
+    gpsTexto();
+  }, { enableHighAccuracy: true, timeout: 25000, maximumAge: 60000 });
+}
+function gpsTexto() {
+  var e = $('gps'); if (!e) return;
+  if (S.ubic) { e.className = 'gps ok'; e.textContent = '📍 Ubicación lista' + (S.ubic.precision ? ' (±' + S.ubic.precision + ' m)' : ''); }
+  else if (S.gpsError) { e.className = 'gps mal'; e.innerHTML = '📍 ' + esc(S.gpsError) + ' Sin ubicación no se puede checar aquí: si no se arregla, pide a tu encargado que te registre. <button type="button" class="otra" style="padding:4px" data-a="gps">Reintentar</button>'; }
+  else { e.className = 'gps'; e.textContent = '📍 Buscando ubicación…'; }
+  var b = $('mandar'); if (b) b.disabled = !S.ubic || !S.foto;
+}
+function pantallaSelfie() {
+  S.paso = 'selfie';
+  pintar('<div class="centro"><div class="gesto">📸 Tómate una selfie ' + esc(S.gesto) + '</div><div class="cam" id="cam"><video id="vid" autoplay playsinline muted></video></div>' +
+    '<div id="camBotones"><button type="button" class="boton" data-a="foto">Tomar foto</button></div><div class="gps" id="gps"></div>' +
+    '<button type="button" class="otra" data-a="inicio">Cancelar</button></div>');
+  gpsTexto();
+  if (camaraEnVivo()) {
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 1280 } }, audio: false }).then(function (s) {
+      stream = s; var v = $('vid'); if (v) v.srcObject = s; else pararCamara();
+      if (S.auto) autoFoto(S);
+    }).catch(function () { sinCamaraEnVivo(); });
+  } else sinCamaraEnVivo();
+}
+function sinCamaraEnVivo() {
+  S.capturar = true;
+  var c = $('cam'); if (c) c.innerHTML = '<div style="color:#fff;display:flex;height:100%;align-items:center;justify-content:center;padding:20px;font-size:17px">Toca «Tomar foto» para abrir la cámara.</div>';
+}
+function pararCamara() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
+function achicar(src, ok) { achicarA(src, 900, 0.82, ok); }
+function achicarA(src, max, q, ok) {
+  var c = document.createElement('canvas'), w = src.videoWidth || src.naturalWidth || src.width, h = src.videoHeight || src.naturalHeight || src.height;
+  var k = Math.min(1, max / Math.max(w, h));
+  c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  ok(c.toDataURL('image/jpeg', q));
+}
+function tomarFoto() {
+  if (S.capturar || !stream) { $('inCam').value = ''; $('inCam').click(); return; }
+  var v = $('vid');
+  if (!v || !v.videoWidth) return;
+  achicar(v, function (uri) { pararCamara(); fotoLista(uri); });
+}
+$('inCam').addEventListener('change', function () {
+  var f = this.files && this.files[0]; if (!f) return;
+  var r = new FileReader();
+  r.onload = function () { var im = new Image(); im.onload = function () { achicar(im, fotoLista); }; im.src = r.result; };
+  r.readAsDataURL(f);
+});
+function fotoLista(uri) {
+  S.foto = uri;
+  $('cam').innerHTML = '<img alt="Tu selfie" src="' + uri + '">';
+  $('camBotones').innerHTML = '<div class="dos"><button type="button" class="boton claro" data-a="repetir">Repetir</button><button type="button" class="boton" id="mandar" data-a="mandar">Registrar ' + esc(S.tipo.toLowerCase()) + '</button></div>';
+  gpsTexto();
+  if (S.auto && !S.repetida) autoMandar(S);
+}
+function mandar() {
+  if (!S.ubic) { gpsTexto(); return; }
+  var b = $('mandar'); if (b) { b.disabled = true; b.textContent = 'Guardando…'; }
+  if (S.offline || navigator.onLine === false) return guardarSinSenal();
+  api('kioskoChecar', [KT, S.id, S.cred, S.tipo, S.ubic, { b64: S.foto }]).then(function (r) {
+    if (r.apagado) return apagado();
+    if (r.error) { pintar('<div class="centro"><div class="listo">⚠️</div><div class="err" role="alert">' + esc(r.error) + '</div><button type="button" class="boton" data-a="inicio">Volver</button></div>'); return; }
+    S.paso = 'listo';
+    pintar('<div class="centro"><div class="listo">✅</div><div class="grande">' + esc(r.texto) + '</div>' + (r.lugar ? '<div class="msg">📍 ' + esc(r.lugar) + '</div>' : '') +
+      (r.mensaje ? '<div class="msg" style="font-size:19px">' + r.mensaje + '</div>' : '') + '<button type="button" class="boton" data-a="inicio" style="margin-top:14px">Listo</button></div>');
+  }).catch(function () { guardarSinSenal(); });
+}
+/* ---- Cola sin señal ---- */
+function claveCola() { return 'thov_cola_' + KT.slice(0, 12); }
+function leerCola() { try { return JSON.parse(localStorage.getItem(claveCola()) || '[]'); } catch (e) { return []; } }
+function guardarCola(c) { try { localStorage.setItem(claveCola(), JSON.stringify(c)); return true; } catch (e) { return false; } }
+function pintarCola() { var n = leerCola().length, e = $('cola'); e.textContent = n ? '📵 ' + n + ' checada' + (n === 1 ? '' : 's') + ' guardada' + (n === 1 ? '' : 's') + ' sin señal: se mandan solas al volver el internet.' : ''; e.classList.toggle('on', !!n); }
+function guardarSinSenal() {
+  var im = new Image();
+  im.onload = function () {
+    achicarA(im, 640, 0.7, function (uri) {
+      var c = leerCola();
+      if (c.length >= 40) return errorFinal('Ya hay muchas checadas guardadas sin señal. Pide a tu encargado que te registre.');
+      c.push({ lid: Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), id: S.id, cred: S.cred, tipo: S.tipo, ubic: S.ubic, foto: uri, cuando: Date.now(), gesto: S.gesto });
+      if (!guardarCola(c)) return errorFinal('No hay espacio en este aparato para guardar sin señal. Pide a tu encargado que te registre.');
+      pintarCola();
+      S.paso = 'listo';
+      var d = new Date();
+      pintar('<div class="centro"><div class="listo">📵</div><div class="grande">' + esc(S.tipo) + ' guardada a las ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2) + '</div><div class="msg">Sin internet: se manda sola cuando vuelva la señal y tu encargado la revisa.</div><button type="button" class="boton" data-a="inicio" style="margin-top:14px">Listo</button></div>');
+    });
+  };
+  im.src = S.foto;
+}
+function errorFinal(t) { pintar('<div class="centro"><div class="listo">⚠️</div><div class="err" role="alert">' + esc(t) + '</div><button type="button" class="boton" data-a="inicio">Volver</button></div>'); }
+var mandando = false;
+function sincronizar() {
+  var c = leerCola();
+  pintarCola();
+  if (!c.length || mandando || navigator.onLine === false) return;
+  mandando = true;
+  api('kioskoSincronizar', [KT, c.slice(0, 8)]).then(function (r) {
+    mandando = false;
+    if (!r || !r.resultados) return;
+    var hechos = r.resultados.map(function (x) { return x.lid; });
+    guardarCola(leerCola().filter(function (x) { return hechos.indexOf(x.lid) < 0; }));
+    pintarCola();
+    if (leerCola().length) setTimeout(sincronizar, 3000);
+  }).catch(function () { mandando = false; });
+}
+window.addEventListener('online', function () { setTimeout(sincronizar, 2000); });
+setInterval(sincronizar, 60000);
+/* ---- Tema ---- */
+function aplicarTema(t) {
+  document.body.classList.toggle('tema', !!t);
+  document.documentElement.style.setProperty('--kc', t && t.color ? t.color : '#e8741e');
+  if (LOGO) $('logo').style.display = t && t.logo === false ? 'none' : '';
+  var p = $('pant');
+  if (!t || !t.fondo) { document.body.classList.remove('fondo'); p.style.backgroundImage = ''; return; }
+  api('kioskoFondo', [KT]).then(function (u) {
+    if (!u) return;
+    var o = (t.oscurecer || 0) / 100;
+    p.style.backgroundImage = 'linear-gradient(rgba(0,0,0,' + o + '),rgba(0,0,0,' + o + ')),url(' + u + ')';
+    document.body.classList.add('fondo');
+  }).catch(function () {});
+}
+/* ---- Latido (para que les avise si se desconecta o se queda sin batería) ---- */
+function latido() {
+  var info = { cola: leerCola().length, bateria: null, cargando: false };
+  var mandar = function () { api('kioskoLatido', [KT, info]).then(function (r) { if (r && r.apagado) apagado(); }).catch(function () {}); };
+  if (navigator.getBattery) navigator.getBattery().then(function (b) { info.bateria = Math.round(b.level * 100); info.cargando = b.charging; mandar(); }).catch(mandar); else mandar();
+}
+setTimeout(latido, 5000); setInterval(latido, 5 * 60000);
+/* ---- Pantalla completa ---- */
+$('pc').addEventListener('click', function () {
+  var d = document.documentElement;
+  if (document.fullscreenElement) { document.exitFullscreen(); return; }
+  (d.requestFullscreen ? d.requestFullscreen() : Promise.reject()).catch(function () { alertaCorta('Este navegador no deja pantalla completa aquí. Usa «Fijar pantalla» del aparato.'); });
+});
+function alertaCorta(t) { var e = $('cola'); var antes = e.textContent; e.textContent = t; e.classList.add('on'); setTimeout(pintarCola, 5000); }
+/* ---- Gafete QR ---- */
+/*QRL-INICIO*/
+/* Lector de QR propio (sin librerías de fuera) para navegadores sin BarcodeDetector. Versiones 1 a 6, cualquier nivel de corrección.
+   leer(gris, ancho, alto) → texto o null. «gris» es un arreglo de 0–255 (un valor por píxel). */
+var QRLECTOR = (function () {
+  var EXP = [], LOG = [];
+  (function () { var x = 1; for (var i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11d; } for (i = 255; i < 512; i++) EXP[i] = EXP[i - 255]; })();
+  function mul(a, b) { return a && b ? EXP[LOG[a] + LOG[b]] : 0; }
+  function div(a, b) { return a ? EXP[(LOG[a] + 255 - LOG[b]) % 255] : 0; }
+  // [bloques, datos por bloque, corrección por bloque] por versión y nivel (L, M, Q, H); grupos de bloques
+  var BLOQUES = {
+    1: { L: [[1, 19]], M: [[1, 16]], Q: [[1, 13]], H: [[1, 9]], ec: { L: 7, M: 10, Q: 13, H: 17 } },
+    2: { L: [[1, 34]], M: [[1, 28]], Q: [[1, 22]], H: [[1, 16]], ec: { L: 10, M: 16, Q: 22, H: 28 } },
+    3: { L: [[1, 55]], M: [[1, 44]], Q: [[2, 17]], H: [[2, 13]], ec: { L: 15, M: 26, Q: 18, H: 22 } },
+    4: { L: [[1, 80]], M: [[2, 32]], Q: [[2, 24]], H: [[4, 9]], ec: { L: 20, M: 18, Q: 26, H: 16 } },
+    5: { L: [[1, 108]], M: [[2, 43]], Q: [[2, 15], [2, 16]], H: [[2, 11], [2, 12]], ec: { L: 26, M: 24, Q: 18, H: 22 } },
+    6: { L: [[2, 68]], M: [[4, 27]], Q: [[4, 19]], H: [[4, 15]], ec: { L: 18, M: 16, Q: 24, H: 28 } }
+  };
+  var ALIGN = { 1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34] };
+  var NIVEL = ['M', 'L', 'H', 'Q'];   // bits 00 01 10 11
+  function bchFormato(v) { var x = v << 10; for (var i = 14; i >= 10; i--) if ((x >> i) & 1) x ^= 0x537 << (i - 10); return ((v << 10) | x) ^ 0x5412; }
+  var FORMATOS = []; for (var f = 0; f < 32; f++) FORMATOS.push(bchFormato(f));
+
+  /* --- 1) blanco y negro con umbral local --- */
+  function binarizar(g, w, h) {
+    var I = new Float64Array((w + 1) * (h + 1));
+    for (var y = 0; y < h; y++) { var s = 0; for (var x = 0; x < w; x++) { s += g[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + s; } }
+    var r = Math.max(8, Math.round(Math.min(w, h) / 16)), b = new Uint8Array(w * h);
+    for (y = 0; y < h; y++) {
+      var y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+      for (x = 0; x < w; x++) {
+        var x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1);
+        var suma = I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0];
+        b[y * w + x] = g[y * w + x] < suma / ((x1 - x0) * (y1 - y0)) - 4 ? 1 : 0;   // 1 = oscuro
+      }
+    }
+    return b;
+  }
+  /* --- 2) cuadros de las esquinas (proporción 1:1:3:1:1) --- */
+  function proporcion(c) {
+    var t = c[0] + c[1] + c[2] + c[3] + c[4]; if (t < 7) return false;
+    var m = t / 7, v = m * 0.7;
+    return Math.abs(m - c[0]) < v && Math.abs(m - c[1]) < v && Math.abs(3 * m - c[2]) < 3 * v && Math.abs(m - c[3]) < v && Math.abs(m - c[4]) < v;
+  }
+  function cruce(b, w, h, cx, cy, dx, dy, max) {
+    // cuenta los 5 tramos centrados en (cx,cy) en la dirección (dx,dy)
+    var c = [0, 0, 0, 0, 0], x = cx, y = cy, ok = function (x, y) { return x >= 0 && y >= 0 && x < w && y < h; };
+    while (ok(x, y) && b[y * w + x]) { c[2]++; x -= dx; y -= dy; }
+    while (ok(x, y) && !b[y * w + x] && c[1] <= max) { c[1]++; x -= dx; y -= dy; }
+    while (ok(x, y) && b[y * w + x] && c[0] <= max) { c[0]++; x -= dx; y -= dy; }
+    x = cx + dx; y = cy + dy;
+    while (ok(x, y) && b[y * w + x]) { c[2]++; x += dx; y += dy; }
+    while (ok(x, y) && !b[y * w + x] && c[3] <= max) { c[3]++; x += dx; y += dy; }
+    while (ok(x, y) && b[y * w + x] && c[4] <= max) { c[4]++; x += dx; y += dy; }
+    if (!proporcion(c)) return null;
+    return { c: c, tot: c[0] + c[1] + c[2] + c[3] + c[4] };
+  }
+  function centroEn(b, w, h, cx, cy, dx, dy, max) {
+    // centro exacto en esa línea: recorre desde (cx,cy) hasta los bordes del cuadro central
+    var x = cx, y = cy, ok = function (x, y) { return x >= 0 && y >= 0 && x < w && y < h; };
+    if (!ok(x, y) || !b[y * w + x]) return null;
+    var c = cruce(b, w, h, cx, cy, dx, dy, max);
+    if (!c) return null;
+    var a = 0; x = cx; y = cy; while (ok(x - dx, y - dy) && b[(y - dy) * w + (x - dx)]) { a++; x -= dx; y -= dy; }
+    var d = 0; x = cx; y = cy; while (ok(x + dx, y + dy) && b[(y + dy) * w + (x + dx)]) { d++; x += dx; y += dy; }
+    return { pos: (dx ? cx : cy) + (d - a) / 2, tot: c.tot };
+  }
+  function buscarCuadros(b, w, h) {
+    var cand = [], paso = Math.max(1, Math.floor(h / 300));
+    for (var y = 0; y < h; y += paso) {
+      var c = [0, 0, 0, 0, 0], est = 0;
+      for (var x = 0; x <= w; x++) {
+        var v = x < w ? b[y * w + x] : 0;
+        if (v === (est % 2 === 0 ? 1 : 0)) { c[est]++; continue; }
+        if (est === 0 && !c[0]) continue;   // espera el primer negro
+        if (est < 4) { est++; c[est] = 1; continue; }
+        // terminó el quinto tramo
+        if (proporcion(c)) {
+          var cx = Math.round(x - c[4] - c[3] - c[2] / 2);
+          var tot = c[0] + c[1] + c[2] + c[3] + c[4];
+          var vy = centroEn(b, w, h, cx, y, 0, 1, tot);
+          if (vy) {
+            var cy = Math.round(vy.pos), vx = centroEn(b, w, h, cx, cy, 1, 0, tot);
+            if (vx) {
+              // diagonal para descartar falsos
+              var dg = cruce(b, w, h, Math.round(vx.pos), cy, 1, 1, tot * 2);
+              if (dg) cand.push({ x: vx.pos, y: vy.pos, m: (vx.tot + vy.tot) / 14 });
+            }
+          }
+        }
+        c = [c[2], c[3], c[4], 1, 0]; est = 3;
+      }
+    }
+    // juntar candidatos cercanos
+    var grupos = [];
+    cand.forEach(function (p) {
+      var g = grupos.find(function (q) { return Math.hypot(q.x - p.x, q.y - p.y) < q.m * 3 && Math.abs(q.m - p.m) < q.m * 0.5; });
+      if (g) { g.x = (g.x * g.n + p.x) / (g.n + 1); g.y = (g.y * g.n + p.y) / (g.n + 1); g.m = (g.m * g.n + p.m) / (g.n + 1); g.n++; }
+      else grupos.push({ x: p.x, y: p.y, m: p.m, n: 1 });
+    });
+    return grupos.sort(function (a, b) { return b.n - a.n; }).slice(0, 10);
+  }
+  function elegirTres(gr) {
+    var mejor = null, mp = Infinity;
+    for (var i = 0; i < gr.length; i++) for (var j = i + 1; j < gr.length; j++) for (var k = j + 1; k < gr.length; k++) {
+      var p = [gr[i], gr[j], gr[k]], ms = (p[0].m + p[1].m + p[2].m) / 3;
+      if (p.some(function (q) { return Math.abs(q.m - ms) > ms * 0.4; })) continue;
+      var d = [Math.hypot(p[1].x - p[2].x, p[1].y - p[2].y), Math.hypot(p[0].x - p[2].x, p[0].y - p[2].y), Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y)];
+      var a = d.indexOf(Math.max.apply(null, d));   // el de enfrente de la hipotenusa es la esquina
+      var l = d.filter(function (_, t) { return t !== a; });
+      var err = Math.abs(l[0] - l[1]) / Math.max(l[0], l[1]) + Math.abs(d[a] / Math.hypot(l[0], l[1]) - 1);
+      if (l[0] < ms * 10 || err > 0.25) continue;
+      if (err < mp) { mp = err; mejor = { esq: p[a], otros: p.filter(function (_, t) { return t !== a; }), m: ms }; }
+    }
+    if (!mejor) return null;
+    var A = mejor.esq, B = mejor.otros[0], C = mejor.otros[1];
+    var cruz = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x);
+    return cruz > 0 ? { tl: A, tr: B, bl: C, m: mejor.m } : { tl: A, tr: C, bl: B, m: mejor.m };
+  }
+  /* --- 3) leer la cuadrícula --- */
+  function funcionales(ver) {
+    var n = 17 + 4 * ver, f = [];
+    for (var i = 0; i < n; i++) f.push(new Array(n).fill(false));
+    function caja(r0, c0, r1, c1) { for (var r = Math.max(0, r0); r <= Math.min(n - 1, r1); r++) for (var c = Math.max(0, c0); c <= Math.min(n - 1, c1); c++) f[r][c] = true; }
+    caja(0, 0, 8, 8); caja(0, n - 8, 8, n - 1); caja(n - 8, 0, n - 1, 8);
+    for (i = 0; i < n; i++) { f[6][i] = true; f[i][6] = true; }
+    var al = ALIGN[ver], ul = al.length - 1;
+    al.forEach(function (r, i1) { al.forEach(function (c, i2) { if ((i1 === 0 && i2 === 0) || (i1 === 0 && i2 === ul) || (i1 === ul && i2 === 0)) return; caja(r - 2, c - 2, r + 2, c + 2); }); });
+    return f;
+  }
+  var MASK = [function (r, c) { return (r + c) % 2 === 0; }, function (r) { return r % 2 === 0; }, function (r, c) { return c % 3 === 0; }, function (r, c) { return (r + c) % 3 === 0; },
+    function (r, c) { return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0; }, function (r, c) { return (r * c) % 2 + (r * c) % 3 === 0; },
+    function (r, c) { return ((r * c) % 2 + (r * c) % 3) % 2 === 0; }, function (r, c) { return ((r + c) % 2 + (r * c) % 3) % 2 === 0; }];
+  // homografía: lleva coordenadas de módulo (4 puntos) a la imagen
+  function homografia(src, dst) {
+    var A = [], i, j, k;
+    for (i = 0; i < 4; i++) {
+      var x = src[i][0], y = src[i][1], X = dst[i][0], Y = dst[i][1];
+      A.push([x, y, 1, 0, 0, 0, -x * X, -y * X, X]);
+      A.push([0, 0, 0, x, y, 1, -x * Y, -y * Y, Y]);
+    }
+    for (i = 0; i < 8; i++) {
+      var p = i; for (j = i + 1; j < 8; j++) if (Math.abs(A[j][i]) > Math.abs(A[p][i])) p = j;
+      var tmp = A[i]; A[i] = A[p]; A[p] = tmp;
+      if (Math.abs(A[i][i]) < 1e-12) return null;
+      for (j = 0; j < 8; j++) if (j !== i) { var f = A[j][i] / A[i][i]; for (k = i; k < 9; k++) A[j][k] -= f * A[i][k]; }
+    }
+    var hh = []; for (i = 0; i < 8; i++) hh.push(A[i][8] / A[i][i]);
+    return function (x, y) { var z = hh[6] * x + hh[7] * y + 1; return [(hh[0] * x + hh[1] * y + hh[2]) / z, (hh[3] * x + hh[4] * y + hh[5]) / z]; };
+  }
+  function muestrear(g, w, h, t, n, br) {
+    var m = [], vals = [], q = n - 3.5;
+    var H = homografia([[3.5, 3.5], [q, 3.5], [3.5, q], [q, q]], [[t.tl.x, t.tl.y], [t.tr.x, t.tr.y], [t.bl.x, t.bl.y], br]);
+    if (!H) return null;
+    for (var r = 0; r < n; r++) {
+      var fila = [];
+      for (var c = 0; c < n; c++) {
+        var pt = H(c + 0.5, r + 0.5), x = pt[0], y = pt[1], s = 0, k = 0;
+        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+          var px = Math.round(x + dx * t.m * 0.2), py = Math.round(y + dy * t.m * 0.2);
+          if (px >= 0 && py >= 0 && px < w && py < h) { s += g[py * w + px]; k++; }
+        }
+        var v = k ? s / k : 255; fila.push(v); vals.push(v);
+      }
+      m.push(fila);
+    }
+    // umbral de Otsu sobre los valores de los módulos
+    var hist = new Array(256).fill(0); vals.forEach(function (v) { hist[Math.max(0, Math.min(255, Math.round(v)))]++; });
+    var tot = vals.length, sumT = 0, i; for (i = 0; i < 256; i++) sumT += i * hist[i];
+    var wB = 0, sB = 0, mejorV = -1, mejorT = 128;
+    for (i = 0; i < 256; i++) {
+      wB += hist[i]; if (!wB) continue; var wF = tot - wB; if (!wF) break;
+      sB += i * hist[i]; var bv = wB * wF * Math.pow(sB / wB - (sumT - sB) / wF, 2);
+      if (bv > mejorV) { mejorV = bv; mejorT = i + 0.5; }
+    }
+    return m.map(function (f) { return f.map(function (v) { return v < mejorT ? 1 : 0; }); });
+  }
+  function leerFormato(M, n) {
+    var a = 0, b = 0, i;
+    for (i = 0; i < 6; i++) a |= M[i][8] << i;
+    a |= M[7][8] << 6; a |= M[8][8] << 7; a |= M[8][7] << 8;
+    for (i = 9; i < 15; i++) a |= M[8][14 - i] << i;
+    for (i = 0; i < 8; i++) b |= M[8][n - 1 - i] << i;
+    for (i = 8; i < 15; i++) b |= M[n - 15 + i][8] << i;
+    var mejor = null, md = 99;
+    [a, b].forEach(function (v) { FORMATOS.forEach(function (f, k) { var x = v ^ f, d = 0; while (x) { d += x & 1; x >>= 1; } if (d < md) { md = d; mejor = k; } }); });
+    return md <= 3 ? { nivel: NIVEL[mejor >> 3], mascara: mejor & 7 } : null;
+  }
+  function codewords(M, ver, mascara) {
+    var n = 17 + 4 * ver, f = funcionales(ver), bits = [], arriba = true;
+    for (var col = n - 1; col > 0; col -= 2) {
+      if (col === 6) col--;
+      for (var t = 0; t < n; t++) {
+        var r = arriba ? n - 1 - t : t;
+        for (var d = 0; d < 2; d++) { var c = col - d; if (f[r][c]) continue; bits.push(M[r][c] ^ (MASK[mascara](r, c) ? 1 : 0)); }
+      }
+      arriba = !arriba;
+    }
+    var cw = []; for (var i = 0; i + 8 <= bits.length; i += 8) { var x = 0; for (var j = 0; j < 8; j++) x = (x << 1) | bits[i + j]; cw.push(x); }
+    return cw;
+  }
+  /* --- 4) corrección de errores (Reed-Solomon) --- */
+  function polyEval(p, x) { var y = 0; for (var i = 0; i < p.length; i++) y = mul(y, x) ^ p[i]; return y; }
+  function corregir(cw, nEc) {
+    var S = [], hay = false;
+    for (var i = 0; i < nEc; i++) { S[i] = polyEval(cw, EXP[i]); if (S[i]) hay = true; }
+    if (!hay) return cw;
+    // Berlekamp-Massey (coeficientes de menor a mayor grado)
+    var C = [1], B = [1], L = 0, m = 1, b = 1;
+    for (var n = 0; n < nEc; n++) {
+      var d = S[n]; for (i = 1; i <= L; i++) d ^= mul(C[i] || 0, S[n - i]);
+      if (!d) { m++; continue; }
+      var T = C.slice(), coef = div(d, b);
+      for (i = 0; i < B.length; i++) { while (C.length <= i + m) C.push(0); C[i + m] ^= mul(coef, B[i]); }
+      if (2 * L <= n) { L = n + 1 - L; B = T; b = d; m = 1; } else m++;
+    }
+    if (L * 2 > nEc) return null;
+    // Chien: raíces de C → posiciones
+    var N = cw.length, pos = [];
+    for (i = 0; i < N; i++) {
+      var xinv = EXP[(255 - (N - 1 - i)) % 255], v = 0;
+      for (var k = C.length - 1; k >= 0; k--) v = mul(v, xinv) ^ (C[k] || 0);
+      if (!v) pos.push(i);
+    }
+    if (pos.length !== L) return null;
+    // Forney: Ω = S·C mod x^nEc
+    var O = []; for (i = 0; i < nEc; i++) { var s = 0; for (k = 0; k <= i; k++) s ^= mul(C[k] || 0, S[i - k]); O.push(s); }
+    var out = cw.slice();
+    pos.forEach(function (p) {
+      var Xi = EXP[(N - 1 - p) % 255], Xinv = div(1, Xi), num = 0, den = 0;
+      for (var k = O.length - 1; k >= 0; k--) num = mul(num, Xinv) ^ O[k];
+      for (k = 1; k < C.length; k += 2) { var t = C[k] || 0; den ^= mul(t, EXP[(LOG[Xinv] * (k - 1)) % 255]); }
+      if (!den) return;
+      out[p] ^= mul(Xi, div(num, den));
+    });
+    for (i = 0; i < nEc; i++) if (polyEval(out, EXP[i])) return null;
+    return out;
+  }
+  function decodificarDatos(datos, ver) {
+    var bits = []; datos.forEach(function (b) { for (var j = 7; j >= 0; j--) bits.push((b >> j) & 1); });
+    var p = 0, leer = function (n) { var x = 0; for (var i = 0; i < n; i++) x = (x << 1) | (bits[p++] || 0); return x; };
+    var bytes = [], txt = '';
+    while (p + 4 <= bits.length) {
+      var modo = leer(4);
+      if (modo === 0) break;
+      if (modo === 4) { var n = leer(ver < 10 ? 8 : 16); for (var i = 0; i < n; i++) bytes.push(leer(8)); }
+      else if (modo === 2) {
+        var A = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:', n2 = leer(ver < 10 ? 9 : 11);
+        while (n2 >= 2) { var v = leer(11); txt += A[Math.floor(v / 45)] + A[v % 45]; n2 -= 2; }
+        if (n2) txt += A[leer(6)];
+      } else if (modo === 1) {
+        var n3 = leer(ver < 10 ? 10 : 12);
+        while (n3 >= 3) { txt += ('00' + leer(10)).slice(-3); n3 -= 3; }
+        if (n3 === 2) txt += ('0' + leer(7)).slice(-2); else if (n3 === 1) txt += leer(4);
+      } else return null;
+    }
+    if (bytes.length) { try { txt += decodeURIComponent(bytes.map(function (b) { return '%' + ('0' + b.toString(16)).slice(-2); }).join('')); } catch (e) { txt += String.fromCharCode.apply(null, bytes); } }
+    return txt;
+  }
+  function decodificar(M, ver, fm) {
+    var info = BLOQUES[ver], grupos = info[fm.nivel], nEc = info.ec[fm.nivel];
+    var cw = codewords(M, ver, fm.mascara), bloques = [];
+    grupos.forEach(function (gr) { for (var k = 0; k < gr[0]; k++) bloques.push({ n: gr[1], d: [], e: [] }); });
+    var maxD = Math.max.apply(null, bloques.map(function (b) { return b.n; })), idx = 0, i;
+    for (i = 0; i < maxD; i++) bloques.forEach(function (b) { if (i < b.n) b.d.push(cw[idx++]); });
+    for (i = 0; i < nEc; i++) bloques.forEach(function (b) { b.e.push(cw[idx++]); });
+    var datos = [];
+    for (i = 0; i < bloques.length; i++) { var r = corregir(bloques[i].d.concat(bloques[i].e), nEc); if (!r) return null; datos = datos.concat(r.slice(0, bloques[i].n)); }
+    return decodificarDatos(datos, ver);
+  }
+  // corrimientos para la 4ª esquina (por si el gafete está inclinado): del centro hacia afuera
+  var CORR = []; (function () { for (var a = -4; a <= 4; a++) for (var b = -4; b <= 4; b++) CORR.push([a * 0.5, b * 0.5]); CORR.sort(function (p, q) { return Math.hypot(p[0], p[1]) - Math.hypot(q[0], q[1]); }); })();
+  function intentar(g, w, h, t) {
+    var d = (Math.hypot(t.tr.x - t.tl.x, t.tr.y - t.tl.y) + Math.hypot(t.bl.x - t.tl.x, t.bl.y - t.tl.y)) / 2 / t.m;
+    var base = Math.round((d + 7 - 17) / 4), vers = [base, base - 1, base + 1, base - 2, base + 2];
+    var bx = t.tr.x + t.bl.x - t.tl.x, by = t.tr.y + t.bl.y - t.tl.y;
+    for (var iv = 0; iv < vers.length; iv++) {
+      var ver = vers[iv]; if (ver < 1 || ver > 6) continue;
+      var n = 17 + 4 * ver, M = muestrear(g, w, h, t, n, [bx, by]);
+      if (!M) continue;
+      var fm = leerFormato(M, n); if (!fm) continue;
+      // vectores de un módulo en cada dirección, cerca de la esquina de abajo a la derecha
+      var ux = (t.tr.x - t.tl.x) / (n - 7), uy = (t.tr.y - t.tl.y) / (n - 7), vx = (t.bl.x - t.tl.x) / (n - 7), vy = (t.bl.y - t.tl.y) / (n - 7);
+      for (var ic = 0; ic < CORR.length; ic++) {
+        var c = CORR[ic];
+        if (ic) M = muestrear(g, w, h, t, n, [bx + c[0] * ux + c[1] * vx, by + c[0] * uy + c[1] * vy]);
+        if (!M) continue;
+        var txt = decodificar(M, ver, fm);
+        if (txt) return txt;
+      }
+    }
+    return null;
+  }
+  function leer(gris, w, h) {
+    var b = binarizar(gris, w, h), gr = buscarCuadros(b, w, h);
+    if (gr.length < 3) return null;
+    var t = elegirTres(gr);
+    if (!t) return null;
+    var r = intentar(gris, w, h, t);
+    if (r) return r;
+    // imagen de espejo (por si la cámara la voltea)
+    return intentar(gris, w, h, { tl: t.tl, tr: t.bl, bl: t.tr, m: t.m });
+  }
+  /** Desde un canvas/video: lo achica y lo pasa a gris. */
+  function leerDe(fuente, canvas, max) {
+    var w0 = fuente.videoWidth || fuente.naturalWidth || fuente.width, h0 = fuente.videoHeight || fuente.naturalHeight || fuente.height;
+    if (!w0 || !h0) return null;
+    var k = Math.min(1, (max || 640) / Math.max(w0, h0)), w = Math.round(w0 * k), h = Math.round(h0 * k);
+    canvas.width = w; canvas.height = h;
+    var ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(fuente, 0, 0, w, h);
+    var px = ctx.getImageData(0, 0, w, h).data, g = new Uint8Array(w * h);
+    for (var i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8;
+    return leer(g, w, h);
+  }
+  return { leer: leer, leerDe: leerDe, _corregir: corregir };
+})();
+
+
+/*QRL-FIN*/
+var lector = null, lienzoQR = null, qrDesde = 0;
+function errorCamara(e) {
+  pararCamara();
+  var n = e && e.name, t = n === 'NotAllowedError' || n === 'SecurityError' ? 'La cámara no tiene permiso. Toca el candado junto a la dirección → Permisos → Cámara → Permitir, y vuelve a intentar.'
+    : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'Este aparato no tiene cámara disponible.' : n === 'NotReadableError' ? 'Otra aplicación está usando la cámara. Ciérrala e intenta de nuevo.' : 'No se pudo abrir la cámara.';
+  pintar('<div class="centro"><div class="err">' + t + '<br>Puedes tomarle foto al gafete o usar tu PIN.</div><button type="button" class="boton" data-a="qrfoto">📷 Tomar foto del gafete</button><button type="button" class="otra" data-a="inicio">Volver</button></div>');
+}
+/* Google pone el kiosko dentro de un marco que no deja usar la cámara en vivo (sale «sin permiso»):
+   ahí se usa la cámara normal del aparato para tomarle foto al gafete, y el QR se lee de la foto. */
+function camaraEnVivo() { var enMarco = true; try { enMarco = window.top !== window.self; } catch (e) { enMarco = true; } return !enMarco && !window.__forzarFoto && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
+function fotoGafete() { S = { paso: 'qrfoto' }; var i = $('inQR'); i.value = ''; i.click(); }
+$('inQR').addEventListener('change', function () {
+  var f = this.files && this.files[0]; if (!f) return;
+  S = { paso: 'qrfoto' };
+  pintar('<div class="cargando">Leyendo el gafete…</div>');
+  var url = URL.createObjectURL(f), im = new Image();
+  var listo = function (txt) {
+    URL.revokeObjectURL(url);
+    if (txt && /^TH1:/.test(txt)) return encontrado(txt);
+    pintar('<div class="centro"><div class="err">' + (txt ? 'Ese código no es un gafete de aquí.' : 'No se pudo leer el gafete.') + '<br>Que se vea todo el cuadro del QR, derecho, cerca y sin reflejos de luz.</div>' +
+      '<button type="button" class="boton" data-a="qrfoto">📷 Tomar otra foto</button><button type="button" class="otra" data-a="inicio">Volver (usar PIN)</button></div>');
+  };
+  im.onload = function () {
+    setTimeout(function () {
+      var c = document.createElement('canvas'), txt = null;
+      [800, 1200, 500, 1600].some(function (m) { try { txt = QRLECTOR.leerDe(im, c, m); } catch (e) { txt = null; } return txt && /^TH1:/.test(txt); });
+      if (txt || !('BarcodeDetector' in window)) return listo(txt);
+      try {
+        new BarcodeDetector({ formats: ['qr_code'] }).detect(im).then(function (cods) { listo(((cods || [])[0] || {}).rawValue || null); }).catch(function () { listo(null); });
+      } catch (e) { listo(null); }
+    }, 50);
+  };
+  im.onerror = function () { URL.revokeObjectURL(url); listo(null); };
+  im.src = url;
+});
+function escanear() {
+  if (!camaraEnVivo()) return fotoGafete();
+  S = { paso: 'qr' };
+  pintar('<div class="centro"><h1>Enseña tu gafete a la cámara</h1><div class="cam"><video id="vid" autoplay playsinline muted></video></div><div class="msg" id="qrMsg">Ponlo derecho, cerca y que se vea todo el cuadro.</div><button type="button" class="otra" data-a="inicio">Cancelar (usar PIN)</button></div>');
+  var md = navigator.mediaDevices;
+  if (!md || !md.getUserMedia) return errorCamara({ name: 'NotFoundError' });
+  md.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
+    .catch(function (e) { if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) throw e; return md.getUserMedia({ video: true, audio: false }); })
+    .then(function (s) {
+      stream = s; var v = $('vid'); if (!v || S.paso !== 'qr') return pararCamara(); v.srcObject = s;
+      try { var pp = v.play(); if (pp && pp.catch) pp.catch(function () {}); } catch (e) {}
+      lector = null; qrDesde = Date.now();
+      // el lector del navegador si lo tiene y sirve; si no, el nuestro
+      if ('BarcodeDetector' in window) {
+        try {
+          var bd = BarcodeDetector.getSupportedFormats ? BarcodeDetector.getSupportedFormats() : Promise.resolve(['qr_code']);
+          bd.then(function (f) { if (f.indexOf('qr_code') >= 0) { try { lector = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { lector = null; } } }).catch(function () {}).then(buscarQR);
+          return;
+        } catch (e) { lector = null; }
+      }
+      buscarQR();
+    }).catch(errorCamara);
+}
+function encontrado(c) {
+  pararCamara();
+  if (navigator.onLine === false) { pintar('<div class="centro"><div class="err">Sin internet el gafete no se puede revisar. Usa tu PIN.</div><button type="button" class="boton" data-a="inicio">Volver</button></div>'); return; }
+  pintar('<div class="cargando">Revisando gafete…</div>');
+  api('kioskoQR', [KT, c]).then(function (r) {
+    if (r.apagado) return apagado();
+    if (r.error) return errorFinal(r.error);
+    S = { paso: 'tipo', id: r.id, cred: r.cred, nombre: r.nombre, opciones: r.opciones, gesto: r.gesto, auto: true };
+    pedirUbicacion();
+    if (S.opciones.length === 1) { S.tipo = S.opciones[0]; return pantallaSelfie(); }
+    pantallaTipo(); autoTipo(S);
+  }).catch(function () { errorFinal('No se pudo conectar. Usa tu PIN.'); });
+}
+/* Con gafete casi no se toca la pantalla: se elige solo lo que le toca, cuenta 3-2-1 para la selfie y se registra solo. */
+function autoTipo(yo) {
+  var n = 5;
+  (function paso() {
+    if (S !== yo || S.paso !== 'tipo') return;
+    var m = document.querySelector('.centro .msg'); if (m) m.innerHTML = 'Se registra <b>' + esc(S.opciones[0]) + '</b> en ' + n + '… (toca otra opción si no es eso)';
+    if (n-- <= 0) { S.tipo = S.opciones[0]; return pantallaSelfie(); }
+    setTimeout(paso, 1000);
+  })();
+}
+function autoFoto(yo) {
+  var n = 3;
+  (function paso() {
+    if (S !== yo || S.paso !== 'selfie' || S.foto) return;
+    var v = $('vid');
+    if (!stream || !v || !v.videoWidth) { if (S.capturar) return; setTimeout(paso, 300); return; }
+    var g = document.querySelector('.gesto'); if (g) g.innerHTML = '📸 Pon el gesto: ' + esc(S.gesto) + '<br><b style="font-size:44px">' + n + '</b>';
+    if (n-- <= 0) { if (g) g.textContent = '📸 ' + S.gesto; return tomarFoto(); }
+    setTimeout(paso, 1000);
+  })();
+}
+function autoMandar(yo) {
+  var n = 3, espera = 0;
+  (function paso() {
+    if (S !== yo || !S.foto || !$('mandar')) return;
+    if (!S.ubic) { if (espera++ < 50) setTimeout(paso, 500); return; }
+    if ($('mandar').disabled) return;
+    var b = $('mandar'); b.textContent = 'Registrando en ' + n + '…';
+    if (n-- <= 0) return mandar();
+    setTimeout(paso, 1000);
+  })();
+}
+function buscarQR() {
+  var v = $('vid');
+  if (S.paso !== 'qr' || !v) return;
+  if (!v.videoWidth) { setTimeout(buscarQR, 300); return; }
+  if (Date.now() - qrDesde > 60000) { pararCamara(); return inicio(); }   // un minuto sin leer → regresa
+  var aviso = $('qrMsg');
+  if (aviso && Date.now() - qrDesde > 12000) aviso.textContent = 'Acércalo o aléjalo un poco, sin reflejos de luz.';
+  var tratar = function (txt) {
+    if (txt && /^TH1:/.test(txt)) return encontrado(txt);
+    if (txt && aviso) aviso.textContent = 'Ese código no es un gafete de aquí.';
+    setTimeout(buscarQR, 150);
+  };
+  if (lector) {
+    lector.detect(v).then(function (cods) {
+      var c = (cods || []).map(function (x) { return x.rawValue; }).filter(function (x) { return /^TH1:/.test(x); })[0];
+      if (c) return encontrado(c);
+      // a veces el del navegador no ve nada: probar también con el nuestro
+      tratar(QRLECTOR.leerDe(v, lienzoQR || (lienzoQR = document.createElement('canvas'))));
+    }).catch(function () { lector = null; setTimeout(buscarQR, 150); });
+    return;
+  }
+  var txt = null;
+  try { txt = QRLECTOR.leerDe(v, lienzoQR || (lienzoQR = document.createElement('canvas'))); } catch (e) { txt = null; }
+  tratar(txt);
+}
+document.addEventListener('click', function (ev) {
+  var t = ev.target.closest('[data-t]');
+  if (t) { S = { paso: 'pin', id: t.getAttribute('data-t'), pin: '', cred: '' }; return pantallaPin(); }
+  var n = ev.target.closest('[data-n]');
+  if (n && S.paso === 'pin') { if (S.pin.length < 4) S.pin += n.getAttribute('data-n'); if (S.pin.length === 4) revisarPin(); else pantallaPin(); return; }
+  var ti = ev.target.closest('[data-tipo]');
+  if (ti) { S.tipo = ti.getAttribute('data-tipo'); return pantallaSelfie(); }
+  var a = ev.target.closest('[data-a]'); if (!a) return;
+  var acc = a.getAttribute('data-a');
+  if (acc === 'inicio') return inicio();
+  if (acc === 'borrar') { S.pin = S.pin.slice(0, -1); return pantallaPin(); }
+  if (acc === 'foto') return tomarFoto();
+  if (acc === 'repetir') { S.foto = null; S.repetida = true; S.auto = false; return pantallaSelfie(); }
+  if (acc === 'gps') { pedirUbicacion(); return gpsTexto(); }
+  if (acc === 'qr') return escanear();
+  if (acc === 'qrfoto') return fotoGafete();
+  if (acc === 'mandar') {
+    if (!S.ubic) { pintar('<div class="centro"><div class="listo">📍</div><h1>No se pudo saber dónde estás</h1><p class="msg">Sin ubicación no se puede checar aquí. Pide a tu encargado que te registre desde el panel.</p><button type="button" class="boton" data-a="inicio">Volver</button></div>'); return; }
+    return mandar();
+  }
+});
+cargarDatos(); pintarCola();
+setInterval(function () { if (!S.paso || S.paso === 'inicio' || S.paso === 'apagado') cargarDatos(); }, 10 * 60000);
+</script>
+</body>
+</html>
