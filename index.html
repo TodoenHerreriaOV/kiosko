@@ -259,9 +259,20 @@ function gpsTexto() {
   if (S.ubic) { e.className = 'gps ok'; e.textContent = '📍 Ubicación lista' + (S.ubic.precision ? ' (±' + S.ubic.precision + ' m)' : ''); }
   else if (S.gpsError) { e.className = 'gps mal'; e.innerHTML = '📍 ' + esc(S.gpsError) + ' Sin ubicación no se puede checar aquí: si no se arregla, pide a tu encargado que te registre. <button type="button" class="otra" style="padding:4px" data-a="gps">Reintentar</button>'; }
   else { e.className = 'gps'; e.textContent = '📍 Buscando ubicación…'; }
-  var b = $('mandar'); if (b) b.disabled = !S.ubic || !S.foto;
+  var b = $('mandar'); if (b) b.disabled = !S.ubic || (!S.foto && !sinSelfie());
+}
+function sinSelfie() { return !!(D && D.selfie === false); }
+/* Selfie apagada en Ajustes: solo confirma con la ubicación */
+function pantallaSinSelfie() {
+  S.paso = 'selfie'; S.foto = null;
+  pintar('<div class="centro"><h1>' + esc(S.tipo) + '</h1><div class="msg">' + esc(S.nombre) + ', toca el botón para registrar.</div><div class="gps" id="gps"></div>' +
+    '<button type="button" class="boton" id="mandar" data-a="mandar" disabled>Registrar ' + esc(String(S.tipo).toLowerCase()) + '</button>' +
+    '<button type="button" class="otra" data-a="inicio">Cancelar</button></div>');
+  gpsTexto();
+  if (S.auto) { var yo = S, n = 0; (function esperar() { if (S !== yo || S.paso !== 'selfie') return; if (S.ubic) return mandar(); if (++n < 60) setTimeout(esperar, 400); })(); }
 }
 function pantallaSelfie() {
+  if (sinSelfie()) return pantallaSinSelfie();
   S.paso = 'selfie';
   pintar('<div class="centro"><div class="gesto">📸 Tómate una selfie ' + esc(S.gesto) + '</div><div class="cam" id="cam"><video id="vid" autoplay playsinline muted></video></div>' +
     '<div id="camBotones"><button type="button" class="boton" data-a="foto">Tomar foto</button></div><div class="gps" id="gps"></div>' +
@@ -333,7 +344,7 @@ function mandar() {
   var b = $('mandar'); if (b) { b.disabled = true; b.textContent = 'Guardando…'; }
   if (PT && navigator.onLine === false) return errorFinal('Sin internet. Checa cuando tengas señal o usa el kiosko de la obra.');
   if (S.offline || navigator.onLine === false) return guardarSinSenal();
-  var fo = { b64: S.foto, dudosa: !!S.dudosa };
+  var fo = S.foto ? { b64: S.foto, dudosa: !!S.dudosa } : null;
   api(PT ? 'personalChecar' : 'kioskoChecar', PT ? [PT, S.tipo, S.ubic, fo] : [KT, S.id, S.cred, S.tipo, S.ubic, fo]).then(function (r) {
     if (r.apagado) return apagado();
     if (r.error) { pintar('<div class="centro"><div class="listo">⚠️</div><div class="err" role="alert">' + esc(r.error) + '</div><button type="button" class="boton" data-a="inicio">Volver</button></div>'); return; }
@@ -383,9 +394,14 @@ function leerCola() { try { return JSON.parse(localStorage.getItem(claveCola()) 
 function guardarCola(c) { try { localStorage.setItem(claveCola(), JSON.stringify(c)); return true; } catch (e) { return false; } }
 function pintarCola() { var n = leerCola().length, e = $('cola'); e.textContent = n ? '📵 ' + n + ' checada' + (n === 1 ? '' : 's') + ' guardada' + (n === 1 ? '' : 's') + ' sin señal: se mandan solas al volver el internet.' : ''; e.classList.toggle('on', !!n); }
 function guardarSinSenal() {
+  if (!S.foto) return guardarEnCola(null);
   var im = new Image();
   im.onload = function () {
-    achicarA(im, 640, 0.7, function (uri) {
+    achicarA(im, 640, 0.7, guardarEnCola);
+  };
+  im.src = S.foto;
+}
+function guardarEnCola(uri) {
       var c = leerCola();
       if (c.length >= 40) return errorFinal('Ya hay muchas checadas guardadas sin señal. Pide a tu encargado que te registre.');
       c.push({ lid: Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), id: S.id, cred: S.cred, tipo: S.tipo, ubic: S.ubic, foto: uri, cuando: Date.now(), gesto: S.gesto });
@@ -394,9 +410,6 @@ function guardarSinSenal() {
       S.paso = 'listo';
       var d = new Date();
       pintar('<div class="centro"><div class="listo">📵</div><div class="grande">' + esc(S.tipo) + ' guardada a las ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2) + '</div><div class="msg">Sin internet: se manda sola cuando vuelva la señal y tu encargado la revisa.</div><button type="button" class="boton" data-a="inicio" style="margin-top:14px">Listo</button></div>');
-    });
-  };
-  im.src = S.foto;
 }
 function errorFinal(t) { pintar('<div class="centro"><div class="listo">⚠️</div><div class="err" role="alert">' + esc(t) + '</div><button type="button" class="boton" data-a="inicio">Volver</button></div>'); }
 var mandando = false;
