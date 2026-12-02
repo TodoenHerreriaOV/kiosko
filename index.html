@@ -100,7 +100,17 @@ if (FUERA) {
   else if (!hp.w) { try { var h0 = localStorage.getItem('thov_kiosko_enlace'); if (h0 && h0 !== location.hash) { location.hash = h0; location.reload(); } } catch (e) { /* nada */ } }
   if (hp.s) API = /^(https:|http:\/\/localhost)/.test(hp.s) ? hp.s : 'https://script.google.com/macros/s/' + hp.s + '/exec';
 }
+var ACU = null;   // acuerdo de registro electrónico que falta aceptar (lo manda el servidor al poner el PIN)
+var CARA = null;  // reconocimiento facial de quien está checando: { base, desc, umbral } o { pedirPermiso }
 function api(fn, args) {
+  if (/^kiosko(Pin|PinSolo|QR)$/.test(fn)) return api0(fn, args).then(function (r) {
+    ACU = r && r.acuerdo ? r.acuerdo : null; CARA = r && r.cara ? r.cara : null;
+    if (CARA && CARA.desc) faCargar(CARA.base);
+    return r;
+  });
+  return api0(fn, args);
+}
+function api0(fn, args) {
   if (!FUERA) return new Promise(function (ok, mal) {
     var r = google.script.run.withSuccessHandler(ok).withFailureHandler(mal);
     r[fn].apply(r, args);
@@ -170,13 +180,15 @@ function inicio(verTodos) {
 /* Checador personal: ya sabe quién es; muestra sus avisos y qué registrar. */
 function inicioPersonal() {
   var y = D.yo;
+  ACU = D.acuerdo || null; CARA = D.cara || null;
+  if (CARA && CARA.desc) faCargar(CARA.base);
   S = { paso: 'tipo', id: y.id, cred: 'personal', nombre: String(y.nombre).split(' ')[0], opciones: D.opciones, gesto: D.gesto, personal: true };
   pedirUbicacion(); pantallaTipo();
   var av = (D.avisos || []).map(function (a) {
     return '<div style="background:#fff8e1;border:1px solid #f2b705;border-radius:12px;padding:10px 12px;margin:0 0 10px;text-align:left"><div style="font-size:12px;color:#7a5200">📢 ' + esc(a.fecha) + '</div><div style="white-space:pre-wrap">' + esc(a.texto) + '</div>' +
       (a.pideEnterado ? (a.confirmado ? '<div class="msg" style="margin:6px 0 0">✅ Enterado</div>' : '<button type="button" class="boton claro" data-a="enterado" data-id="' + esc(a.id) + '" style="margin-top:8px;padding:10px">✅ Enterado</button>') : '') + '</div>';
   }).join('');
-  if (av) { var c = document.querySelector('.centro'); if (c) c.insertAdjacentHTML('afterbegin', '<div style="width:100%;max-width:560px">' + av + '</div>'); }
+  if (av && S.paso === 'tipo') { var c = document.querySelector('.centro'); if (c) c.insertAdjacentHTML('afterbegin', '<div style="width:100%;max-width:560px">' + av + '</div>'); }
 }
 /* Inicio con PIN: no se muestran los nombres; el PIN dice quién es. */
 function inicioPin(err) {
@@ -238,7 +250,59 @@ function sinSenal() {
   S.opciones = ['Entrada', 'Salida'].concat(D.comida ? ['Salida a comer', 'Regreso de comer'] : []);
   pedirUbicacion(); pantallaTipo();
 }
+/* Acuerdo de registro electrónico: se pide una vez a quien no lo ha aceptado; no impide checar */
+function pantallaAcuerdo(despues) {
+  var A = ACU; S.paso = 'acuerdo';
+  pintar('<div class="centro" style="max-width:640px"><h1 style="font-size:21px">' + esc(A.titulo) + '</h1>' +
+    '<div style="background:#fff;border-radius:12px;padding:12px 14px;text-align:left;max-height:46vh;overflow-y:auto;font-size:15px;line-height:1.45">' + A.parrafos.map(function (p) { return '<p style="margin:0 0 10px">' + esc(p) + '</p>'; }).join('') + '</div>' +
+    '<div class="msg">Léelo con calma. Si estás de acuerdo, toca «Acepto». Si tienes dudas, pregúntale a tu encargado.</div>' +
+    '<button type="button" class="boton" data-a="acepto">✅ Acepto</button><button type="button" class="otra" data-a="acuerdoLuego">Ahora no</button></div>');
+  S.trasAcuerdo = despues;
+}
+/* ---- Reconocimiento facial (face-api corre aquí mismo; la cara no sale del aparato) ---- */
+var FA = { p: null };
+function faCargar(base) {
+  if (FA.p) return FA.p;
+  FA.p = new Promise(function (ok, mal) {
+    function redes() {
+      var m = base + 'model';
+      Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(m), faceapi.nets.faceLandmark68Net.loadFromUri(m), faceapi.nets.faceRecognitionNet.loadFromUri(m)]).then(function () {
+        var c = document.createElement('canvas'); c.width = c.height = 64;   // calienta (la primera vez es lenta)
+        return faceapi.detectSingleFace(c, new faceapi.TinyFaceDetectorOptions({ inputSize: 160 })).then(function () { ok(true); }, function () { ok(true); });
+      }).catch(mal);
+    }
+    if (window.faceapi) return redes();
+    var s = document.createElement('script'); s.src = base + 'face-api.js'; s.onload = redes; s.onerror = function () { mal(new Error('sin face-api')); };
+    document.head.appendChild(s);
+  });
+  FA.p.catch(function () { FA.p = null; });
+  return FA.p;
+}
+function faCompara(uri, cara) {
+  return faCargar(cara.base).then(function () {
+    var im = new Image(); im.src = uri;
+    return im.decode().then(function () {
+      // si no la encuentra a la primera (cara de lado, poca luz), intenta con más detalle y menos exigencia
+      var opts = [[416, 0.45], [512, 0.3], [320, 0.25]];
+      return opts.reduce(function (pr, o) { return pr.then(function (r) { return r || faceapi.detectSingleFace(im, new faceapi.TinyFaceDetectorOptions({ inputSize: o[0], scoreThreshold: o[1] })).withFaceLandmarks().withFaceDescriptor(); }); }, Promise.resolve(null));
+    });
+  }).then(function (r) {
+    if (!r) return { r: 'sin cara' };
+    var d = 9; cara.desc.forEach(function (v) { var s = 0; for (var i = 0; i < 128; i++) { var x = r.descriptor[i] - v[i]; s += x * x; } d = Math.min(d, Math.sqrt(s)); });
+    d = Math.round(d * 1000) / 1000;
+    return { d: d, r: d <= cara.umbral.ok ? 'coincide' : d <= cara.umbral.duda ? 'dudosa' : 'no' };
+  });
+}
+function pantallaPermisoCara(despues) {
+  S.paso = 'permisoCara'; S.trasCara = despues;
+  pintar('<div class="centro" style="max-width:600px"><div class="listo">🙂</div><h1 style="font-size:22px">¿Te reconozco por tu cara?</h1>' +
+    '<div style="background:#fff;border-radius:12px;padding:12px 14px;text-align:left;font-size:15.5px;line-height:1.45">' + esc(CARA.texto) + '</div>' +
+    '<div class="dos" style="margin-top:14px"><button type="button" class="boton claro" data-a="caraNo">No acepto</button><button type="button" class="boton" data-a="caraSi">✅ Acepto</button></div>' +
+    '<button type="button" class="otra" data-a="caraLuego">Ahora no</button></div>');
+}
 function pantallaTipo() {
+  if (ACU && !S.acuerdoVisto && !S.offline) { S.acuerdoVisto = true; return pantallaAcuerdo(PT ? inicioPersonal : pantallaTipo); }
+  if (CARA && CARA.pedirPermiso && !S.caraVisto && !S.offline) { S.caraVisto = true; return pantallaPermisoCara(PT ? inicioPersonal : pantallaTipo); }
   pintar('<div class="centro"><h1>Hola, ' + esc(S.nombre) + '</h1><div class="msg">' + (S.offline ? '📵 Sin internet: se guarda aquí y se manda solo al volver la señal. Tu encargado la revisa.' : '¿Qué vas a registrar?') + '</div><div class="tipos">' +
     S.opciones.map(function (o, i) { return '<button type="button" class="' + (i ? '' : 's') + '" data-tipo="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') +
     '</div>' + (S.personal ? '' : '<button type="button" class="otra" data-a="inicio">No soy ' + esc(S.nombre) + '</button>') + '</div>');
@@ -272,6 +336,8 @@ function pantallaSinSelfie() {
   if (S.auto) { var yo = S, n = 0; (function esperar() { if (S !== yo || S.paso !== 'selfie') return; if (S.ubic) return mandar(); if (++n < 60) setTimeout(esperar, 400); })(); }
 }
 function pantallaSelfie() {
+  if (ACU && !S.acuerdoVisto && !S.offline) { S.acuerdoVisto = true; S.auto = false; return pantallaAcuerdo(pantallaSelfie); }
+  if (CARA && CARA.pedirPermiso && !S.caraVisto && !S.offline) { S.caraVisto = true; S.auto = false; return pantallaPermisoCara(pantallaSelfie); }
   if (sinSelfie()) return pantallaSinSelfie();
   S.paso = 'selfie';
   pintar('<div class="centro"><div class="gesto">📸 Tómate una selfie ' + esc(S.gesto) + '</div><div class="cam" id="cam"><video id="vid" autoplay playsinline muted></video></div>' +
@@ -327,8 +393,16 @@ function revisarFoto(uri, listo) {
   im.src = uri;
 }
 function fotoLista(uri) {
-  S.foto = uri; S.dudosa = false;
+  S.foto = uri; S.dudosa = false; S.cara = null; S.caraPend = null; S.caraEsperada = false;
   var yo = S;
+  if (CARA && CARA.desc && !S.offline) {
+    S.caraPend = faCompara(uri, CARA).then(function (c) {
+      if (S !== yo) return; S.cara = c;
+      var g = $('camBotones');
+      if (g && c.r !== 'coincide') g.insertAdjacentHTML('afterbegin', '<div class="msg" style="margin:0 0 8px">🙂 ' + (c.r === 'sin cara' ? 'No se ve bien tu cara. Si puedes, repite la foto de frente.' : 'No te reconocí bien. Puedes repetir la foto; si la mandas así, la revisa tu encargado.') + '</div>');
+      else if (g) g.insertAdjacentHTML('afterbegin', '<div class="msg" style="margin:0 0 8px;color:#135c27">🙂 Te reconocí</div>');
+    }).catch(function () { /* sin modelos: se revisa a mano como siempre */ });
+  }
   revisarFoto(uri, function (mala) {
     if (S !== yo || !mala) return;
     S.dudosa = true; S.auto = false;
@@ -344,7 +418,11 @@ function mandar() {
   var b = $('mandar'); if (b) { b.disabled = true; b.textContent = 'Guardando…'; }
   if (PT && navigator.onLine === false) return errorFinal('Sin internet. Checa cuando tengas señal o usa el kiosko de la obra.');
   if (S.offline || navigator.onLine === false) return guardarSinSenal();
-  var fo = S.foto ? { b64: S.foto, dudosa: !!S.dudosa } : null;
+  if (S.caraPend && !S.cara && !S.caraEsperada) {   // espera la comparación de la cara (máximo 6 s)
+    S.caraEsperada = true; var yo = S;
+    return Promise.race([S.caraPend, new Promise(function (ok) { setTimeout(ok, 6000); })]).then(function () { if (S === yo) mandar(); });
+  }
+  var fo = S.foto ? { b64: S.foto, dudosa: !!S.dudosa, cara: S.cara || undefined } : null;
   api(PT ? 'personalChecar' : 'kioskoChecar', PT ? [PT, S.tipo, S.ubic, fo] : [KT, S.id, S.cred, S.tipo, S.ubic, fo]).then(function (r) {
     if (r.apagado) return apagado();
     if (r.error) { pintar('<div class="centro"><div class="listo">⚠️</div><div class="err" role="alert">' + esc(r.error) + '</div><button type="button" class="boton" data-a="inicio">Volver</button></div>'); return; }
@@ -945,6 +1023,28 @@ document.addEventListener('click', function (ev) {
   if (acc === 'borrar' && S.paso === 'pinsolo') { S.pin = S.pin.slice(0, -1); return inicioPin(); }
   if (acc === 'borrarTodo') { S.pin = ''; return inicioPin(); }
   if (acc === 'todos') return inicio(true);
+  if (acc === 'caraSi' || acc === 'caraNo' || acc === 'caraLuego') {
+    var tras = S.trasCara || pantallaTipo, yo2 = S;
+    if (acc === 'caraLuego') { CARA = null; return tras(); }
+    a.disabled = true;
+    return api(PT ? 'personalPermisoCara' : 'kioskoPermisoCara', PT ? [PT, acc === 'caraSi'] : [KT, S.id, S.cred, acc === 'caraSi']).then(function () {
+      if (S !== yo2) return;
+      CARA = null; if (D && PT) D.cara = null;
+      pintar('<div class="centro"><div class="listo">' + (acc === 'caraSi' ? '✅' : '👍') + '</div><div class="msg">' + (acc === 'caraSi' ? 'Gracias. Tu encargado registrará tu cara con tus fotos.' : 'Listo: no se usará tu cara. Checas igual que siempre.') + '</div></div>');
+      setTimeout(function () { if (S === yo2) tras(); }, 1500);
+    }).catch(function () { CARA = null; tras(); });
+  }
+  if (acc === 'acepto' || acc === 'acuerdoLuego') {
+    var sigue = S.trasAcuerdo || pantallaTipo, yo = S;
+    if (acc === 'acuerdoLuego') { ACU = null; return sigue(); }
+    a.disabled = true; a.textContent = 'Guardando…';
+    return api(PT ? 'personalAcepto' : 'kioskoAcepto', PT ? [PT] : [KT, S.id, S.cred]).then(function (r) {
+      if (S !== yo) return;
+      ACU = null; if (D && PT) D.acuerdo = null;
+      if (r && r.ok) { pintar('<div class="centro"><div class="listo">✅</div><div class="grande">¡Gracias!</div><div class="msg">Quedó registrado que aceptaste.</div></div>'); setTimeout(function () { if (S === yo) sigue(); }, 1400); }
+      else sigue();
+    }).catch(function () { ACU = null; sigue(); });
+  }
   if (acc === 'enterado') { a.disabled = true; return api('personalEnterado', [PT, a.getAttribute('data-id')]).then(function (r) { if (r && r.ok) { (D.avisos || []).forEach(function (x) { if (x.id === a.getAttribute('data-id')) x.confirmado = true; }); a.outerHTML = '<div class="msg" style="margin:6px 0 0">✅ Enterado</div>'; } else a.disabled = false; }).catch(function () { a.disabled = false; }); }
   if (acc === 'borrar') { S.pin = S.pin.slice(0, -1); return pantallaPin(); }
   if (acc === 'foto') return tomarFoto();
