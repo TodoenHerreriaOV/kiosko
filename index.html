@@ -415,7 +415,7 @@ function fotoLista(uri) {
 }
 function mandar() {
   if (!S.ubic) { gpsTexto(); return; }
-  var b = $('mandar'); if (b) { b.disabled = true; b.textContent = 'Guardando…'; }
+  var b = $('mandar'); if (b) { b.disabled = true; b.textContent = S.ocupado ? 'Mucha gente checando… sigue guardando' : 'Guardando…'; }
   if (PT && navigator.onLine === false) return errorFinal('Sin internet. Checa cuando tengas señal o usa el kiosko.');
   if (S.offline || navigator.onLine === false) return guardarSinSenal();
   if (S.caraPend && !S.cara && !S.caraEsperada) {   // espera la comparación de la cara (máximo 6 s)
@@ -425,6 +425,8 @@ function mandar() {
   var fo = S.foto ? { b64: S.foto, dudosa: !!S.dudosa, cara: S.cara || undefined } : null;
   api(PT ? 'personalChecar' : 'kioskoChecar', PT ? [PT, S.tipo, S.ubic, fo] : [KT, S.id, S.cred, S.tipo, S.ubic, fo]).then(function (r) {
     if (r.apagado) return apagado();
+    if (r.ocupado && (S.ocupado || 0) < 2) { S.ocupado = (S.ocupado || 0) + 1; var yo2 = S, b2 = $('mandar'); if (b2) b2.textContent = 'Mucha gente checando… sigue guardando'; setTimeout(function () { if (S === yo2) mandar(); }, 1500); return; }   // hora pico: lo vuelve a intentar solo
+    if (r.ocupado && !PT) { S.lleno = true; setTimeout(sincronizar, 20000); return guardarSinSenal(); }   // y si sigue lleno, se guarda y se manda sola (no se pierde)
     if (r.error) { pintar('<div class="centro"><div class="listo">⚠️</div><div class="err" role="alert">' + esc(r.error) + '</div><button type="button" class="boton" data-a="inicio">Volver</button></div>'); return; }
     S.paso = 'listo';
     pintar('<div class="centro"><div class="listo">✅</div><div class="grande">' + esc(r.texto) + '</div>' + (r.lugar ? '<div class="msg">📍 ' + esc(r.lugar) + '</div>' : '') +
@@ -482,12 +484,12 @@ function guardarSinSenal() {
 function guardarEnCola(uri) {
       var c = leerCola();
       if (c.length >= 40) return errorFinal('Ya hay muchas checadas guardadas sin señal. Pide a tu encargado que te registre.');
-      c.push({ lid: Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), id: S.id, cred: S.cred, tipo: S.tipo, ubic: S.ubic, foto: uri, cuando: Date.now(), gesto: S.gesto });
+      c.push({ lid: Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), id: S.id, cred: S.cred, tipo: S.tipo, ubic: S.ubic, foto: uri, cuando: Date.now(), gesto: S.gesto, lleno: S.lleno || undefined });
       if (!guardarCola(c)) return errorFinal('No hay espacio en este aparato para guardar sin señal. Pide a tu encargado que te registre.');
       pintarCola();
       S.paso = 'listo';
       var d = new Date();
-      pintar('<div class="centro"><div class="listo">📵</div><div class="grande">' + esc(S.tipo) + ' guardada a las ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2) + '</div><div class="msg">Sin internet: se manda sola cuando vuelva la señal y tu encargado la revisa.</div><button type="button" class="boton" data-a="inicio" style="margin-top:14px">Listo</button></div>');
+      pintar('<div class="centro"><div class="listo">📵</div><div class="grande">' + esc(S.tipo) + ' guardada a las ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2) + '</div><div class="msg">' + (S.lleno ? 'Hay mucha gente checando: quedó guardada en esta tablet y se manda sola en un momento. Tu encargado la revisa.' : 'Sin internet: se manda sola cuando vuelva la señal y tu encargado la revisa.') + '</div><button type="button" class="boton" data-a="inicio" style="margin-top:14px">Listo</button></div>');
 }
 function errorFinal(t) { pintar('<div class="centro"><div class="listo">⚠️</div><div class="err" role="alert">' + esc(t) + '</div><button type="button" class="boton" data-a="inicio">Volver</button></div>'); }
 var mandando = false;
