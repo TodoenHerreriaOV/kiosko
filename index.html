@@ -372,10 +372,59 @@ function tomarFoto() {
 }
 $('inCam').addEventListener('change', function () {
   var f = this.files && this.files[0]; if (!f) return;
-  var r = new FileReader();
-  r.onload = function () { var im = new Image(); im.onload = function () { achicar(im, fotoLista); }; im.src = r.result; };
-  r.readAsDataURL(f);
+  var seguir = function () {
+    var r = new FileReader();
+    r.onload = function () { var im = new Image(); im.onload = function () { achicar(im, fotoLista); }; im.src = r.result; };
+    r.readAsDataURL(f);
+  };
+  if (!S.personal) return seguir();
+  // checador personal: solo fotos de este momento (no de la galería)
+  fotoDeAhora(f, function (ok) { if (ok) seguir(); else fotoNoEsDeAhora(); });
 });
+/* ¿La foto se tomó ahora? Se ve la fecha del archivo y la de la cámara (EXIF) si la trae. Más de 10 minutos = de la galería. */
+var FOTO_MINUTOS = 10;
+function fotoDeAhora(f, listo) {
+  var ahora = Date.now(), lim = FOTO_MINUTOS * 60000;
+  if (f.lastModified && ahora - f.lastModified > lim) return listo(false);
+  var r = new FileReader();
+  r.onload = function () {
+    var t = null; try { t = fechaExif(new DataView(r.result)); } catch (e) { t = null; }
+    listo(!(t && Math.abs(ahora - t) > lim));
+  };
+  r.onerror = function () { listo(true); };
+  r.readAsArrayBuffer(f.slice(0, 131072));
+}
+/* Fecha en que la cámara tomó la foto (DateTimeOriginal, o DateTime), en hora del aparato. null si no la trae. */
+function fechaExif(dv) {
+  if (dv.byteLength < 4 || dv.getUint16(0) !== 0xFFD8) return null;
+  var p = 2;
+  while (p + 4 <= dv.byteLength) {
+    if (dv.getUint8(p) !== 0xFF) return null;
+    var m = dv.getUint8(p + 1), largo = dv.getUint16(p + 2);
+    if (m === 0xDA || m === 0xD9) return null;
+    if (m === 0xE1 && dv.getUint32(p + 4) === 0x45786966) {   // «Exif»
+      var t0 = p + 10, le = dv.getUint16(t0) === 0x4949;
+      var u16 = function (o) { return dv.getUint16(t0 + o, le); }, u32 = function (o) { return dv.getUint32(t0 + o, le); };
+      var buscar = function (ifd, tag) {
+        var n = u16(ifd);
+        for (var i = 0; i < n; i++) { var e = ifd + 2 + i * 12; if (u16(e) === tag) return e; }
+        return -1;
+      };
+      var texto = function (e) { if (e < 0) return ''; var cnt = u32(e + 4), o = cnt > 4 ? u32(e + 8) : e + 8, s = ''; for (var i = 0; i < cnt - 1 && t0 + o + i < dv.byteLength; i++) s += String.fromCharCode(dv.getUint8(t0 + o + i)); return s; };
+      var ifd0 = u32(4), ex = buscar(ifd0, 0x8769), v = '';
+      if (ex >= 0) v = texto(buscar(u32(ex + 8), 0x9003));
+      if (!v) v = texto(buscar(ifd0, 0x0132));
+      var mm = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/.exec(v);
+      return mm ? new Date(+mm[1], +mm[2] - 1, +mm[3], +mm[4], +mm[5], +mm[6]).getTime() : null;
+    }
+    p += 2 + largo;
+  }
+  return null;
+}
+function fotoNoEsDeAhora() {
+  var c = $('cam');
+  if (c) c.innerHTML = '<div style="color:#fff;display:flex;height:100%;align-items:center;justify-content:center;padding:20px;font-size:17px;text-align:center">📵 Esa foto no es de este momento.<br>Toca «Tomar foto» y tómate la selfie ahora con la cámara.</div>';
+}
 /* ¿La foto salió negra, tapada o de pared lisa? (brillo y contraste) */
 function revisarFoto(uri, listo) {
   if (!D || D.revisarSelfie === false) return listo(false);
