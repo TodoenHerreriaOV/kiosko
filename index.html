@@ -416,7 +416,7 @@ function fotoLista(uri) {
 function mandar() {
   if (!S.ubic) { gpsTexto(); return; }
   var b = $('mandar'); if (b) { b.disabled = true; b.textContent = 'Guardando…'; }
-  if (PT && navigator.onLine === false) return errorFinal('Sin internet. Checa cuando tengas señal o usa el kiosko de la obra.');
+  if (PT && navigator.onLine === false) return errorFinal('Sin internet. Checa cuando tengas señal o usa el kiosko.');
   if (S.offline || navigator.onLine === false) return guardarSinSenal();
   if (S.caraPend && !S.cara && !S.caraEsperada) {   // espera la comparación de la cara (máximo 6 s)
     S.caraEsperada = true; var yo = S;
@@ -497,7 +497,7 @@ function sincronizar() {
   pintarCola();
   if (!c.length || mandando || navigator.onLine === false) return;
   mandando = true;
-  api('kioskoSincronizar', [KT, c.slice(0, 8)]).then(function (r) {
+  api('kioskoSincronizar', [KT, c.slice(0, 8), Date.now()]).then(function (r) {
     mandando = false;
     if (!r || !r.resultados) return;
     var hechos = r.resultados.map(function (x) { return x.lid; });
@@ -526,7 +526,7 @@ function aplicarTema(t) {
 function latido() {
   if (PT) return;
   var info = { cola: leerCola().length, bateria: null, cargando: false };
-  var mandar = function () { api('kioskoLatido', [KT, info]).then(function (r) { if (r && r.apagado) apagado(); }).catch(function () {}); };
+  var mandar = function () { info.ahora = Date.now(); api('kioskoLatido', [KT, info]).then(function (r) { if (r && r.apagado) apagado(); }).catch(function () {}); };
   if (navigator.getBattery) navigator.getBattery().then(function (b) { info.bateria = Math.round(b.level * 100); info.cargando = b.charging; mandar(); }).catch(mandar); else mandar();
 }
 setTimeout(latido, 5000); setInterval(latido, 5 * 60000);
@@ -1025,7 +1025,7 @@ document.addEventListener('click', function (ev) {
   if (acc === 'todos') return inicio(true);
   if (acc === 'caraSi' || acc === 'caraNo' || acc === 'caraLuego') {
     var tras = S.trasCara || pantallaTipo, yo2 = S;
-    if (acc === 'caraLuego') { CARA = null; return tras(); }
+    if (acc === 'caraLuego') { CARA = null; if (D && PT) D.cara = null; return tras(); }
     a.disabled = true;
     return api(PT ? 'personalPermisoCara' : 'kioskoPermisoCara', PT ? [PT, acc === 'caraSi'] : [KT, S.id, S.cred, acc === 'caraSi']).then(function () {
       if (S !== yo2) return;
@@ -1036,7 +1036,7 @@ document.addEventListener('click', function (ev) {
   }
   if (acc === 'acepto' || acc === 'acuerdoLuego') {
     var sigue = S.trasAcuerdo || pantallaTipo, yo = S;
-    if (acc === 'acuerdoLuego') { ACU = null; return sigue(); }
+    if (acc === 'acuerdoLuego') { ACU = null; if (D && PT) D.acuerdo = null; return sigue(); }
     a.disabled = true; a.textContent = 'Guardando…';
     return api(PT ? 'personalAcepto' : 'kioskoAcepto', PT ? [PT] : [KT, S.id, S.cred]).then(function (r) {
       if (S !== yo) return;
@@ -1061,6 +1061,96 @@ document.addEventListener('click', function (ev) {
     return mandar();
   }
 });
+/* ---- Checador personal: mi horario, solicitudes, cambios de turno, turnos abiertos y encuestas ---- */
+var _inicioPersonal0 = inicioPersonal;
+inicioPersonal = function () {
+  _inicioPersonal0();
+  if (!D || S.paso !== 'tipo') return;
+  var c = document.querySelector('.centro'); if (!c) return;
+  c.insertAdjacentHTML('beforeend', misCosasHtml());
+};
+function misCosasHtml() {
+  var X = D.sol, E = D.encuestas || [], h = '';
+  if (!X && !E.length) return '';
+  E.filter(function (e) { return !e.respondida; }).forEach(function (e) {
+    h += '<div class="mc enc"><div class="mc-t">🗳️ Encuesta' + (e.anonima ? ' (anónima)' : '') + '</div><div class="mc-p">' + esc(e.pregunta) + '</div>' +
+      (e.tipo === 'texto' ? '<textarea id="encTxt_' + esc(e.id) + '" maxlength="400" rows="3" class="mc-in"></textarea><button type="button" class="boton s" data-sol="encTxt" data-id="' + esc(e.id) + '">Mandar</button>'
+        : '<div class="mc-ops">' + e.opciones.map(function (o) { return '<button type="button" class="boton claro" data-sol="enc" data-id="' + esc(e.id) + '" data-v="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') + '</div>') + '</div>';
+  });
+  if (X) {
+    h += '<div class="mc"><div class="mc-t">📅 Mi horario de esta semana</div>' + X.semana.map(function (d) { return '<div class="mc-f"><span>' + esc(d.dia) + '</span><b>' + esc(d.t) + '</b>' + (d.turno && d.turno !== 'Descanso' ? '<i>' + esc(d.turno) + '</i>' : '') + '</div>'; }).join('') + '</div>';
+    if (X.abiertos.length) h += '<div class="mc"><div class="mc-t">🙋 Turnos disponibles</div>' + X.abiertos.map(function (a) {
+      return '<div class="mc-f"><span>' + esc(a.dia) + '<br><small>' + esc(a.turno) + (a.horario && a.horario !== a.turno ? ' · ' + esc(a.horario) : '') + (a.obra ? ' · ' + esc(a.obra) : '') + (a.nota ? ' · ' + esc(a.nota) : '') + '</small></span><button type="button" class="boton claro mc-b" data-sol="abierto" data-id="' + esc(a.id) + '">Lo quiero</button></div>'; }).join('') + '</div>';
+    if (X.pedir) h += '<div class="mc"><div class="mc-t">📝 Pedir</div><div class="mc-ops">' +
+      '<button type="button" class="boton claro" data-sol="form" data-v="vacaciones">🌴 Vacaciones' + (X.vacSaldo !== null && X.vacSaldo !== undefined ? ' (te quedan ' + X.vacSaldo + ')' : '') + '</button>' +
+      '<button type="button" class="boton claro" data-sol="form" data-v="permiso">🙋 Permiso</button><button type="button" class="boton claro" data-sol="form" data-v="incapacidad">🏥 Incapacidad</button>' +
+      (X.companeros.length ? '<button type="button" class="boton claro" data-sol="form" data-v="cambio">🔁 Cambio de turno</button>' : '') + '</div></div>';
+    if (X.solicitudes.length) h += '<div class="mc"><div class="mc-t">📋 Mis solicitudes</div>' + X.solicitudes.map(function (s) {
+      var e = { PENDIENTE: '⏳ Esperando', APROBADA: '✅ Aprobada', RECHAZADA: '❌ No aprobada', CANCELADA: 'Cancelada' }[s.estado] || s.estado;
+      return '<div class="mc-f"><span>' + esc(s.texto) + (s.nota ? '<br><small>' + esc(s.nota) + '</small>' : '') + '</span><b>' + e + '</b>' + (s.estado === 'PENDIENTE' ? '<button type="button" class="otra mc-x" data-sol="cancelar" data-id="' + esc(s.id) + '">Cancelar</button>' : '') + '</div>'; }).join('') + '</div>';
+  }
+  return '<div class="mis">' + h + '</div>';
+}
+function formSolicitud(tipo, err) {
+  S.paso = 'sol'; S.solTipo = tipo;
+  var hoy = new Date(), iso = hoy.getFullYear() + '-' + ('0' + (hoy.getMonth() + 1)).slice(-2) + '-' + ('0' + hoy.getDate()).slice(-2);
+  var t = { vacaciones: '🌴 Vacaciones', permiso: '🙋 Permiso', incapacidad: '🏥 Incapacidad', cambio: '🔁 Cambio de turno' }[tipo];
+  var h = '<div class="centro" style="text-align:left"><h1>' + t + '</h1>' + (err ? '<div class="err">' + esc(err) + '</div>' : '');
+  if (tipo === 'cambio') h += '<label class="mc-l">Día<input type="date" id="solDesde" class="mc-in" min="' + iso + '" value="' + iso + '"></label><label class="mc-l">Con quién cambias<select id="solCon" class="mc-in">' +
+    D.sol.companeros.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.nombre) + '</option>'; }).join('') + '</select></label><div class="msg">Ponte de acuerdo antes con tu compañero. Tu encargado lo aprueba.</div>';
+  else h += '<label class="mc-l">Desde<input type="date" id="solDesde" class="mc-in"' + (tipo === 'incapacidad' ? '' : ' min="' + iso + '"') + ' value="' + iso + '"></label><label class="mc-l">Hasta<input type="date" id="solHasta" class="mc-in" value="' + iso + '"></label>' +
+    (tipo === 'incapacidad' ? '<label class="mc-l">Folio de la incapacidad (IMSS)<input id="solFolio" class="mc-in" maxlength="20" placeholder="Si ya lo tienes"></label><button type="button" class="boton claro" data-sol="foto">📷 Foto de la incapacidad o receta</button><div id="solFotoOk" class="msg"></div>' : '');
+  h += '<label class="mc-l">' + (tipo === 'permiso' ? 'Motivo' : 'Comentario (opcional)') + '<textarea id="solMotivo" class="mc-in" rows="3" maxlength="300"></textarea></label>' +
+    '<button type="button" class="boton s" data-sol="mandar">Mandar</button><button type="button" class="otra" data-a="inicio">Cancelar</button></div>';
+  pintar(h);
+}
+function solApi(datos, boton) {
+  if (boton) boton.disabled = true;
+  return api('personalSolicitud', [PT, datos]).then(function (r) {
+    if (r && r.apagado) return apagado();
+    if (!r || r.error) { if (boton) boton.disabled = false; if (S.paso === 'sol') return formSolicitud(S.solTipo, (r && r.error) || 'No se pudo.'); alert((r && r.error) || 'No se pudo.'); return; }
+    D.sol = r.sol; S.solFoto = null;
+    pintar('<div class="centro"><div class="listo">✅</div><div class="msg">' + esc(r.texto) + '</div></div>'); setTimeout(function () { if (S.paso === 'listo' || S.paso === 'sol' || S.paso === 'solok') inicio(); }, 2200); S.paso = 'solok';
+  }).catch(function () { if (boton) boton.disabled = false; pintar('<div class="centro"><h1>No se pudo conectar</h1><button class="boton" data-a="inicio">Regresar</button></div>'); });
+}
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest('[data-sol]'); if (!b || !PT) return;
+  var a = b.getAttribute('data-sol'), id = b.getAttribute('data-id');
+  if (a === 'form') return formSolicitud(b.getAttribute('data-v'));
+  if (a === 'abierto') { if (confirm('¿Pides este turno? Tu encargado lo aprueba.')) solApi({ tipo: 'abierto', abierto: id }, b); return; }
+  if (a === 'cancelar') { solApi({ cancelar: id }, b); return; }
+  if (a === 'foto') { S.solFotoPend = true; $('inCam').value = ''; $('inCam').click(); return; }
+  if (a === 'mandar') {
+    var d = { tipo: S.solTipo, desde: ($('solDesde') || {}).value, hasta: ($('solHasta') || {}).value, motivo: ($('solMotivo') || {}).value, folio: ($('solFolio') || {}).value, con: ($('solCon') || {}).value };
+    if (S.solFoto) d.foto = { b64: S.solFoto };
+    return solApi(d, b);
+  }
+  if (a === 'enc' || a === 'encTxt') {
+    var v = a === 'enc' ? b.getAttribute('data-v') : ($('encTxt_' + id) || {}).value;
+    b.disabled = true;
+    api('personalEncuesta', [PT, { id: id, respuesta: v }]).then(function (r) {
+      if (!r || r.error) { b.disabled = false; alert((r && r.error) || 'No se pudo.'); return; }
+      D.encuestas = r.encuestas; var c = b.closest('.mc'); if (c) c.outerHTML = '<div class="mc"><div class="msg" style="margin:0">✅ ' + esc(r.texto) + '</div></div>';
+    }).catch(function () { b.disabled = false; });
+  }
+});
+// la foto de la incapacidad usa la misma cámara del celular
+$('inCam').addEventListener('change', function (ev) {
+  if (!S.solFotoPend) return;
+  ev.stopImmediatePropagation(); S.solFotoPend = false;
+  var f = this.files && this.files[0]; if (!f) return;
+  var r = new FileReader();
+  r.onload = function () { var im = new Image(); im.onload = function () { achicarA(im, 1400, 0.8, function (uri) { S.solFoto = uri; var o = $('solFotoOk'); if (o) o.textContent = '✅ Foto lista'; }); }; im.src = r.result; };
+  r.readAsDataURL(f);
+}, true);
+(function () {
+  var st = document.createElement('style');
+  st.textContent = '.mis{width:100%;max-width:560px;margin:18px auto 0;display:flex;flex-direction:column;gap:12px;text-align:left}.mc{background:#fff;border-radius:14px;padding:12px 14px}.mc.enc{border:2px solid var(--kc)}' +
+    '.mc-t{font-weight:700;font-size:16px;margin-bottom:8px}.mc-p{font-size:17px;margin-bottom:10px}.mc-f{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #eceef0;font-size:15px}.mc-f:first-of-type{border-top:0}' +
+    '.mc-f span{flex:1}.mc-f small{color:#5a6470}.mc-f i{font-style:normal;font-size:12px;color:#5a6470}.mc-ops{display:flex;flex-direction:column;gap:8px}.mc-ops .boton{font-size:17px;padding:13px}' +
+    '.mc-b{width:auto;font-size:15px;padding:9px 12px}.mc-x{padding:4px;font-size:14px;margin:0}.mc-l{display:block;font-size:15px;color:#3d4652;margin:10px 0}.mc-in{display:block;width:100%;margin-top:5px;font:inherit;font-size:17px;padding:12px;border-radius:12px;border:1px solid #c9ced4;background:#fff}';
+  document.head.appendChild(st);
+})();
 if (FUERA && (!API || (!KT && !PT))) pintar('<div class="centro"><h1>Falta el enlace del kiosko</h1><p class="msg">Esta página se abre con el enlace de cada kiosko: en el panel, Ajustes → Kioscos → «Copiar enlace», y ábrelo en este aparato.</p></div>');
 else { cargarDatos(); pintarCola(); }
 setInterval(function () { if (!S.paso || S.paso === 'inicio' || S.paso === 'apagado') cargarDatos(); }, 10 * 60000);
